@@ -325,7 +325,7 @@ import{initializeFirestore,memoryLocalCache,collection,doc,onSnapshot,setDoc,add
 import{getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const firebaseConfig={
-  apiKey:"PASTE_FIREBASE_API_KEY",
+  apiKey:"AIzaSyASdbQXmDmCaJ_t1ubrrm0ZnYJp1QwAKtE",
   authDomain:"alnoor-course.firebaseapp.com",
   projectId:"alnoor-course",
   storageBucket:"alnoor-course.firebasestorage.app",
@@ -338,6 +338,27 @@ const ADMIN_EMAIL="alnoorcourse0@gmail.com";
 const ZQ={"2160":[3840,2160],"1080":[1920,1080],"720":[1280,720],"480":[854,480]};
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+const SESSION_CACHE_KEY="alnoor_auth_session_v1";
+function saveSessionCache(u){
+  try{
+    if(!u){localStorage.removeItem(SESSION_CACHE_KEY);return;}
+    localStorage.setItem(SESSION_CACHE_KEY,JSON.stringify({
+      uid:u.uid,
+      email:u.email||"",
+      displayName:u.displayName||"",
+      photoURL:u.photoURL||"",
+      ts:Date.now()
+    }));
+  }catch(e){}
+}
+function loadSessionCache(){
+  try{
+    const raw=localStorage.getItem(SESSION_CACHE_KEY);
+    if(!raw)return null;
+    const d=JSON.parse(raw);
+    return (d&&d.uid)?d:null;
+  }catch(e){return null;}
+}
 const st={lang:ls("lang")||"ar",user:null,adm:false,ready:false,me:{},regs:{},items:[],ads:[],team:[],lecs:[],revs:[],about:"",zoom:null,seeded:null,metaSrv:false,all:[],studs:[],filt:"",rs:0,fc:"",zok:0,crops:{},menuOpen:false,usersModalOpen:false,detailItem:null};
 Object.assign(st,{inbox:[],readMessages:new Set(),templates:{},presenter:null,presenters:[],pushConfig:{},pushReady:false,inboxError:"",bulkBusy:false,bulkProgress:"",noticeSession:0,googleBusy:false});
 Object.assign(st,{coPresenters:[],stageOwner:{name:"",uid:"",isAdmin:false,active:false,ts:0}});
@@ -1460,6 +1481,7 @@ async function signInWithGoogleFast(){
       const u=cred.user;
       if(u){
         const isAdm=(u.email||"").toLowerCase()==ADMIN_EMAIL.toLowerCase();
+        saveSessionCache(u);
         if(!isAdm){
           setDoc(doc(db,"students",u.uid),{
             email:u.email||"",
@@ -2623,7 +2645,7 @@ function startFirebaseSubscriptions(){
   sub(collection(db,"ads"),s=>st.ads=L(s).sort((a,b)=>a.ts-b.ts),"ads");
   sub(collection(db,"team"),s=>{st.team=L(s);if(st.team.length)st.seeded=true},"team");
   sub(collection(db,"lecs"),s=>st.lecs=L(s).sort((a,b)=>a.ts-b.ts),"lecs");
-  onAuthStateChanged(auth,u=>{closeOnboarding();zStop();un.forEach(f=>f());un=[];zoomSubStarted=false;st.user=u;st.adm=!!u&&(u.email||"").toLowerCase()==ADMIN_EMAIL.toLowerCase();st.me={};st.regs={};st.all=[];st.studs=[];st.revs=[];st.ready=true;
+  onAuthStateChanged(auth,u=>{closeOnboarding();zStop();un.forEach(f=>f());un=[];zoomSubStarted=false;st.user=u;saveSessionCache(u||null);st.adm=!!u&&(u.email||"").toLowerCase()==ADMIN_EMAIL.toLowerCase();st.me={};st.regs={};st.all=[];st.studs=[];st.revs=[];st.ready=true;
     st.noticeSession++;st.inbox=[];st.readMessages=new Set();st.presenter=null;st.presenters=[];st.templates={};st.pushReady=false;
     if(u){listenCommunications(u);un.push(sub(doc(db,"students",u.uid),s=>st.me=s.exists()?s.data():{},"me"),sub(doc(db,"regs",u.uid),s=>st.regs=s.exists()?s.data().list||{}:{},"me"));
       if(!st.adm)setDoc(doc(db,"students",u.uid),{email:u.email||"",name:u.displayName||"",last:Date.now()},{merge:true}).catch(()=>{});
@@ -3551,7 +3573,7 @@ const ACT={
  theme:()=>applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"),
  onboard:(_,el)=>openOnboarding(el),
  home:()=>go(st.user?(st.adm?"admin-secret-portal":"dashboard"):"login"),
- out:()=>run(async()=>{await detachDeviceNotifications();zStop();await signOut(auth);st.zok=0;go("login")},A("تم تسجيل الخروج","Signed out")),
+ out:()=>run(async()=>{await detachDeviceNotifications();zStop();await signOut(auth);saveSessionCache(null);st.zok=0;go("login")},A("تم تسجيل الخروج","Signed out")),
  googlein:()=>signInWithGoogleFast(),
  adminin:()=>run(async()=>{await pers;await signInWithEmailAndPassword(auth,$("ae").value.trim(),$("ac2").value);go("admin-secret-portal")},A("أهلاً بالإدارة","Welcome Admin")),
  saveP:()=>run(async()=>{
