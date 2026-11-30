@@ -321,7 +321,7 @@ button,a,[role="button"]{touch-action:manipulation}
 <div id="toast" role="status"></div>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{initializeFirestore,memoryLocalCache,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,deleteField,query,where,writeBatch,getDocs,limit,orderBy,runTransaction}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{initializeFirestore,memoryLocalCache,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,query,where,writeBatch,getDocs,limit,orderBy,runTransaction}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import{getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const firebaseConfig={
@@ -1031,7 +1031,7 @@ function notificationSettingsHtml(){
   }else if(permission==="denied"){
     status=A("تم رفض إذن الإشعارات سابقًا. فعّله من إعدادات الموقع في المتصفح ثم أعد المحاولة؛ رسائلك تبقى بالصندوق.","Notification permission was denied. Enable it in browser site settings and retry; messages stay in your inbox.");
   }else if(st.pushReady&&permission==="granted"){
-    status=A("هذا الجهاز مفعّل لاستقبال الإشعارات، وجميع رسائلك محفوظة بالصندوق.","This device is enabled for notifications, and your messages remain your inbox.");
+    status=A("هذا الجهاز مفعّل لاستقبال الإشعارات، وجميع رسائلك محفوظة بالصندوق.","This device is enabled for notifications, and your messages remain saved in your inbox.");
   }else if(permission==="granted"){
     status=A("إذن الإشعارات مسموح؛ اضغط «تفعيل الإشعارات على هذا الجهاز» لإتمام ربط هذا الجهاز.","Notification permission is granted; press Enable notifications on this device to complete setup.");
   }else{
@@ -1054,15 +1054,6 @@ function vInbox(){
       <div class="row">${safeHttpLink(n.url)?`<a class="btn t" href="${esc(safeHttpLink(n.url))}" target="_blank" rel="noopener noreferrer">${A("فتح الرابط المرفق ↗","Open attached link ↗")}</a>`:""}
       ${!st.readMessages.has(n.id)?`<button type="button" class="btn g" data-a="readMessage" data-p="${esc(n.id)}">${A("تمت القراءة","Mark read")}</button>`:`<small>${A("مقروءة","Read")}</small>`}
       ${st.adm?`<button type="button" class="btn g" style="color:var(--red);border-color:var(--red)" data-a="delMessageAll" data-p="${esc(n.id)}">🗑 ${A("حذف عند الجميع","Delete for everyone")}</button>`:""}</div></article>`).join("")||`<div class="card inbox-empty"><span aria-hidden="true">✉</span><h3>${A("رسائلك رح تظهر هون","Your messages will appear here")}</h3><p class="sub">${A("قبولك بالدورات والتطوعات والانضمام لتيم والمحاضرات، ورسالة الإدارة ورابط المجموعة والإعلانات.","Course, volunteering, team-join and lecture decisions, host messages, group links and announcements.")}</p></div>`}</div>`;
-}
-function vLectureRegistration(){
-  return `<h1>${A("المحاضرات","Lectures")}</h1><div class="grid">${st.lecs.map(l=>{
-    const key="lec_"+l.id,r=st.regs[key],accepted=r&&["ok","done"].includes(r.status);
-    return `<article class="card"><h3>${esc(l.title)}</h3><p class="message-text">${esc(l.desc||"")}</p>
-      ${r?tag(r.status||"pending"):`<button type="button" class="btn t" data-a="regLecture" data-p="${esc(l.id)}">${A("التسجيل بالمحاضرة","Apply for this lecture")}</button>`}
-      ${accepted&&safeHttpLink(l.url)?`<div class="row"><a class="btn t" href="${esc(safeHttpLink(l.url))}" target="_blank" rel="noopener noreferrer">${A("فتح المحاضرة","Open lecture")}</a></div>`:""}
-      ${r?`<p class="sub">${A("رسالة القبول والرابط بصندوق الرسائل.","Your acceptance message and link are in the inbox.")}</p>`:""}</article>`;
-  }).join("")||none()}</div>`;
 }
 function vCommunicationAdmin(){
   const sentAdminMsgs=st.inbox.filter(n=>n.createdBy===st.user?.uid||n.recipient==="all").slice(0,25);
@@ -1197,7 +1188,7 @@ async function enableDeviceNotifications(){
   if(isIosDevice()&&!isStandaloneApp()){
     return toast("📲 "+A("على iPhone وiPad: أضف الموقع للشاشة الرئيسية ثم افتحه من الأيقونة لتفعيل الإشعارات.","On iPhone & iPad: add the site to your Home Screen, then open it from there to enable notifications."));
   }
-  if(!("Notification"in window)||!("PushManager"in window))return toast(A("هذا المتصفح لا يدعم إشعارات الجهاز؛ رسائلك تبقى محفوظة بالصندوق.","This browser does not support device notifications; your messages stay your inbox."));
+  if(!("Notification"in window)||!("PushManager"in window))return toast(A("هذا المتصفح لا يدعم إشعارات الجهاز؛ رسائلك تبقى محفوظة بالصندوق.","This browser does not support device notifications; your messages stay saved in your inbox."));
   if(Notification.permission==="denied")return toast(A("الإشعارات محظورة من المتصفح. اسمح بها من إعدادات الموقع؛ رسائلك تبقى بالصندوق.","Notifications are blocked in browser settings. Allow them in site settings; messages stay in your inbox."));
   const uid=st.user.uid;
   const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
@@ -1446,7 +1437,6 @@ function go(r){
   }
 }
 const tag=s=>`<span class="tag${s=="pending"?" r":""}">${s=="pending"?A("قيد الانتظار","Pending"):s=="ok"?A("مقبول","Accepted"):A("مكتمل","Done")}</span>`;
-const price=p=>p>0?`<span class="price">${p} ${A("د.أ","JD")}</span>`:`<span class="tag">${A("مجاني","Free")}</span>`;
 const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
 const displayName=()=>{
   if(st.adm)return A("الإدارة","Host");
@@ -2284,7 +2274,7 @@ function syncSfuTracks(){
           name:role,
           simulcast:role==="cam",
           dtx:false,
-          ...(role==="mic"?{audioPreset:LK.AudioPresets.speech,dtx:false}:{role==="sys"?{audioPreset:LK.AudioPresets.music,dtx:false}:{})
+          ...(role==="mic"?{audioPreset:LK.AudioPresets.speech,dtx:false}:role==="sys"?{audioPreset:LK.AudioPresets.music,dtx:false}:{})
         });
         ZS.sfuTracks.set(role,publication.track);
       }
@@ -2648,7 +2638,7 @@ if(ok){startFirebaseSubscriptions()}else{st.ready=true;loadFirebaseRuntimeConfig
 const FS=c=>({
   ads:[["title",A("عنوان الإعلان","Ad title")],["desc",A("شرح الإعلان","Description")]],
   courses:[["t",A("عنوان الدورة","Course title")],["p",A("المكان","Place")],["d",A("التاريخ","Date")],["price",A("السعر (0 = مجاني)","Price (0 = free)"),"number"],["tag",A("شارة مميزة (مثال: مميزة / عملي)","Badge (e.g. Featured)")],["desc",A("نبذة مختصرة عن الدورة","Short overview")]],
-  teamJoin:[["t",A("اسم الفريق / الدور","Team / Role title")],["p",A("التخصص / القسم","Department")],["d",A("المدة / الدوام","Duration / Schedule")],["tag",A("شارة الفريق","Team badge")],["desc",A("مهام الانضمام للفريق","Team role details")]],
+  teamJoin:[["t",A("اسم الفريق / الدور","Team / Role title")],["p",A("التخصص / القسم","Department")],["d",A("التاريخ / الدوام","Date / Schedule")],["tag",A("شارة الفريق","Team badge")],["desc",A("مهام الانضمام للفريق","Team role details")]],
   vols:[["t",A("عنوان التطوع","Volunteering title")],["p",A("المكان","Place")],["d",A("التاريخ","Date")],["tag",A("شارة التطوع","Volunteering badge")],["desc",A("تفاصيل المبادرة التطوعية","Volunteering details")]],
   lecs:[["title",A("عنوان المحاضرة","Title")],["desc",A("شرح المحاضرة","Description")],["url",A("رابط https:// (اختياري)","https:// link (optional)")]],
   team:[["name",A("الاسم","Name")],["ig",A("حساب الانستغرام (اسم أو رابط)","Instagram (handle or link)")]]
@@ -2728,7 +2718,7 @@ function vDash(){
       <b>${esc(x.title)}</b>
       ${tag(x.status||"pending")}
     </div>
-    <div class="meta" style="margin:4px 0 0"><span>${x.kind=="v"?A("تطوع","Volunteering"):x.kind=="s"?A("الانضمام لتيم","Join Team"):A("دورة","Course")}</span>${x.ts?`<span>• ${new Date(x.ts).toLocaleDateString()}</span>`:""}</div>
+    <div class="meta" style="margin:4px 0 0"><span>${x.kind=="v"?A("تطوع","Volunteering"):x.kind=="s"?A("الانضمام لتيم","Join Team"):x.kind=="lecture"?A("محاضرة","Lecture"):A("دورة","Course")}</span>${x.ts?`<span>• ${new Date(x.ts).toLocaleDateString()}</span>`:""}</div>
     ${(x.kind==="c"||x.kind==="s")&&["ok","done"].includes(x.status)?`<div style="margin-top:6px">${qr(k+st.user.uid)}</div>`:""}
   </div>`).join("")||none()}
  </div>
@@ -2746,7 +2736,7 @@ function vItems(k){
       <div class="noor-poster-wrap">
         ${poster?`<img src="${esc(poster)}" alt="${esc(i.t||"")}">`:`<div class="noor-poster-fallback"><span style="font-size:28px">✚</span><b>${esc(i.t||"")}</b></div>`}
         <span class="noor-badge-top">${esc(badgeTxt)}</span>
-        ${k!=="v"?`<span class="noor-price-pill">${+i.price>0?`${esc(i.price)} ${A("د.أ","JD")}`:A("مجاني","Free")}</span>`:""}
+        ${k==="c"?`<span class="noor-price-pill">${+i.price>0?`${esc(i.price)} ${A("د.أ","JD")}`:A("مجاني","Free")}</span>`:""}
       </div>
       <div class="noor-card-body">
         <h3 style="margin:0">${esc(i.t)}</h3>
@@ -2768,7 +2758,18 @@ function vAds(){const a=ads();return`<h1>${A("الإعلانات","Announcements
 function adShow(i){clearTimeout(AT);const a=ads(),c=$("atc");if(!c||!a.length)return;AI=(i%a.length+a.length)%a.length;const x=a[AI],nx=()=>adShow(AI+1);a.forEach((_,k)=>{const e=$("atb"+k);if(e)e.className=k==AI?"on":""});
  c.innerHTML=(x.src?`<div class="atm">${x.type=="video"?`<video src="${esc(x.src)}" autoplay muted playsinline></video><button type="button" class="atm2" data-a="mute">🔇</button>`:`<img src="${esc(x.src)}" alt="">`}</div>`:"")+`<div class="atx"><h2>${esc(x.title||"")}</h2><p>${esc(x.desc||"")}</p></div><div class="atg"><b id="atg"></b></div>`;
  const g=$("atg"),v=c.querySelector("video");if(v){v.onended=nx;v.onerror=()=>AT=setTimeout(nx,4000);v.ontimeupdate=()=>{if(g&&v.duration)g.style.width=(v.currentTime/v.duration)*100+"%"}}else if(g){void g.offsetWidth;g.style.transition="width 4s linear";g.style.width="100%";AT=setTimeout(nx,4000)}}
-function vLec(){return`<h1>${A("المحاضرات","Lectures")}</h1><p class="sub">🔒 ${A("محمي ضد التنزيل","Download-protected")}</p>`+(st.lecs.length?`<div class="grid">${st.lecs.map(l=>`<div class="card"><h3>${esc(l.title)}</h3>${l.desc?`<p class="sub" style="white-space:pre-wrap">${esc(l.desc)}</p>`:""}${l.url&&/^https:\/\//.test(l.url)?`<a class="btn t" style="display:inline-block;text-decoration:none" href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${A("تشغيل","Play")}</a>`:""}</div>`).join("")}</div>`:`<p class="sub">${A("لا توجد محاضرات بعد","No lectures yet")}</p>`)}
+function vLec(){
+  return `<h1>${A("المحاضرات","Lectures")}</h1><p class="sub">🔒 ${A("محمي ضد التنزيل","Download-protected")}</p>`+(st.lecs.length?`<div class="grid">${st.lecs.map(l=>{
+    const key="lec_"+l.id,r=st.regs[key],accepted=r&&["ok","done"].includes(r.status);
+    return `<article class="card"><h3>${esc(l.title)}</h3>${l.desc?`<p class="sub" style="white-space:pre-wrap">${esc(l.desc)}</p>`:""}
+      <div class="row">
+        ${r?tag(r.status||"pending"):`<button type="button" class="btn n" style="padding:6px 14px;min-height:36px;font-size:13px" data-a="regLecture" data-p="${esc(l.id)}">${A("التسجيل بالمحاضرة","Apply for lecture")}</button>`}
+        ${(accepted||st.adm)&&safeHttpLink(l.url)?`<a class="btn t" style="display:inline-flex;align-items:center;text-decoration:none;padding:6px 14px;min-height:36px;font-size:13px" href="${esc(safeHttpLink(l.url))}" target="_blank" rel="noopener noreferrer">▶ ${A("تشغيل","Play")}</a>`:""}
+      </div>
+      ${r?`<p class="sub" style="font-size:12.5px;margin:8px 0 0">${A("رسالة القبول والرابط المرفق في صندوق الرسائل.","Your acceptance message and link are in your inbox.")}</p>`:""}
+    </article>`;
+  }).join("")}</div>`:`<p class="sub">${A("لا توجد محاضرات بعد","No lectures yet")}</p>`);
+}
 function vFb(){return`<h1>${A("الفيدباك","Feedback")}</h1><div class="card" style="max-width:520px"><b>${A("قيّم تجربتك","Rate your experience")}</b><div>${[1,2,3,4,5].map(i=>`<button type="button" class="star${i<=st.rs?" on":""}" data-a="star" data-p="${i}" aria-label="${i}">★</button>`).join("")}</div><textarea id="fc" placeholder="${A("تعليقك","Your comment")}">${esc(st.fc)}</textarea><div style="height:8px"></div><button type="button" class="btn" data-a="sfb">${A("أرسل للمراجعة","Submit for review")}</button><p class="sub" style="font-size:13px;margin:8px 0 0">${A("سيظهر تقييمك بعد موافقة الإدارة","Your review appears after admin approval")}</p></div><h2>★</h2><div class="grid">${st.revs.filter(r=>r.ok).map(r=>`<div class="card"><div style="color:#F5A623">${stars(r.s)}</div><p>${esc(r.c)}</p><span class="sub">${esc(r.n)}</span></div>`).join("")||none()}</div>`}
 const slot=(m,i)=>`<div class="card" style="text-align:center">${m.photo?`<img class="av" alt="${esc(m.name||"")}" src="${esc(m.photo)}">`:`<div class="av">${A("صورة","Photo")}</div>`}<h3 style="margin:8px 0 2px;min-height:26px">${esc(m.name||"")}</h3>${ig(m.ig)}</div>`;
 const aboutBlock=()=>`<div class="card"><h2 style="margin-top:0">${A("عن النور","About")}</h2><p style="white-space:pre-wrap;margin:0">${esc(about())}</p></div><h2>${A("مؤسسو منصة النور","Al-Noor Founders")}</h2><div class="grid">${[1,2,3,4].map(i=>slot(team().find(x=>x.id=="f"+i)||{},i)).join("")}</div>`;
@@ -2930,6 +2931,8 @@ function zroom(){
   }else if(ZS.menu==="react"){
     popover=`<div class="z-popover" data-zpop="1">
       <div class="z-pop-handle"></div>
+      <button type="button" class="z-pop-item" data-a="zhand"><span>✋ ${ZS.hand?A("إنزال اليد","Lower hand"):A("رفع اليد","Raise hand")}</span><span>${ZS.hand?"✓":""}</span></button>
+      <div style="height:1px;background:#323644;margin:4px 0"></div>
       <div class="z-react-row">
         ${["✋","😮","🤩","👏","❤️","👍"].map(em=>`<button type="button" class="z-react-btn" data-a="zsendreact" data-p="${em}">${em}</button>`).join("")}
       </div>
@@ -2993,151 +2996,253 @@ function zroom(){
     }else if(ZS.screenActive){
       const hs=hostScreenStream();
       tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}${hs?`<video id="z-remote-screen-vid" autoplay playsinline muted></video>`:(ZS.liveFrameUrl?`<img id="z-live-frame-img" src="${esc(ZS.liveFrameUrl)}" alt="Screen">`:`<div class="z-avatar-card"><div class="z-avatar-circle">🖥</div><div>${A("مشاركة شاشة نشطة...","Screen share active...")}</div></div>`)}</div>`);
-    }else if(ZS.sharedType==="pdf"){
-      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}"><div class="z-doc-box">
-        ${canPresent()?`<div class="z-doc-toolbar">
-          <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zpdfnav" data-p="-1">◀</button>
-          <span class="z-pill" id="z-pdf-page-lbl">${ZS.pdfPage} / ${ZS.pdfNumPages}</span>
-          <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zpdfnav" data-p="1">▶</button>
-        </div>`:`<div class="z-doc-toolbar"><span class="z-pill">${ZS.pdfPage} / ${ZS.pdfNumPages}</span></div>`}
-        <div class="z-pdf-wrap">${ZS.pdfDoc?`<canvas id="z-pdf-canvas"></canvas>`:(ZS.pageDataUrl?`<img class="z-shared-page-img" src="${esc(ZS.pageDataUrl)}" alt="PDF">`:`<span class="sub">${A("جارٍ تحميل الصفحة...","Loading page...")}</span>`)}</div>
-      </div></div>`);
-    }else if(ZS.sharedType==="slides"){
-      const list=ZS.slides||[];
-      const cur=list[Math.max(0,Math.min(list.length-1,(ZS.slideIdx||1)-1))]||{text:""};
-      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}"><div class="z-slide-card">
-        ${canPresent()?`<div class="z-doc-toolbar">
-          <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zslidenav" data-p="-1">◀</button>
-          <span class="z-pill">${A("شريحة","Slide")} ${ZS.slideIdx} / ${Math.max(1,list.length)}</span>
-          <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zslidenav" data-p="1">▶</button>
-        </div>`:`<span class="z-pill">${A("شريحة","Slide")} ${ZS.slideIdx} / ${Math.max(1,list.length)}</span>`}
-        <div class="z-slide-lines">${esc(cur.text||"")}</div>
-      </div></div>`);
-    }else if(ZS.sharedType==="text"){
-      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}"><div class="z-slide-card">
-        <div class="z-slide-lines">${esc(ZS.textContent||"")}</div>
-      </div></div>`);
-    }else if(ZS.sharedImg||ZS.pageDataUrl||ZS.liveFrameUrl){
-      const imgSrc=ZS.sharedImg||ZS.pageDataUrl||ZS.liveFrameUrl;
-      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}<img id="z-live-frame-img" src="${esc(imgSrc)}" alt="Shared"></div>`);
-    }else if(ZS.sharedVid){
-      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">${st.adm?`<div id="z-vid-slot" style="width:100%;height:100%;display:grid;place-items:center"></div>`:`<video id="z-shared-vid" src="${esc(ZS.sharedVid)}" controls autoplay playsinline></video>`}</div>`);
     }
-
+    if(ZS.sharedType==="pdf"){
+      const pdfVisual=canPresent()
+        ?`<canvas id="z-pdf-canvas"></canvas>`
+        :(ZS.pageDataUrl?`<img class="z-shared-page-img" src="${esc(ZS.pageDataUrl)}" alt="PDF Page">`:`<div class="z-avatar-card"><div class="z-avatar-circle">📕</div></div>`);
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">
+        ${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}
+        <div class="z-doc-box">
+          <div class="z-doc-toolbar">
+            <span class="z-pill">📕 PDF</span>
+            ${canPresent()?`<button type="button" class="z-btn" style="height:28px;padding:0 10px;font-size:12px" data-a="zpdfprev">◀</button>`:""}
+            <span class="z-pill" id="z-pdf-page-lbl">${ZS.pdfPage} / ${ZS.pdfNumPages}</span>
+            ${canPresent()?`<button type="button" class="z-btn" style="height:28px;padding:0 10px;font-size:12px" data-a="zpdfnext">▶</button>`:""}
+            ${canPresent()?`<button type="button" class="z-btn off" style="height:28px;padding:0 8px;font-size:12px" data-a="zclearshare">✕</button>`:""}
+          </div>
+          <div class="z-pdf-wrap">${pdfVisual}</div>
+        </div>
+      </div>`);
+    }else if(ZS.sharedType==="pptx"){
+      const totalSlides=Math.max(1,ZS.slides.length||1);
+      const curIdx=Math.max(1,Math.min(totalSlides,ZS.slideIdx||1));
+      const slideObj=ZS.slides[curIdx-1]||{index:curIdx,text:A("عرض تقديمي","Presentation")};
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">
+        ${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}
+        <div class="z-doc-box">
+          <div class="z-doc-toolbar">
+            <span class="z-pill">📊 PowerPoint</span>
+            ${canPresent()?`<button type="button" class="z-btn" style="height:28px;padding:0 10px;font-size:12px" data-a="zslideprev">◀</button>`:""}
+            <span class="z-pill">${curIdx} / ${totalSlides}</span>
+            ${canPresent()?`<button type="button" class="z-btn" style="height:28px;padding:0 10px;font-size:12px" data-a="zslidenext">▶</button>`:""}
+            ${canPresent()?`<button type="button" class="z-btn off" style="height:28px;padding:0 8px;font-size:12px" data-a="zclearshare">✕</button>`:""}
+          </div>
+          <div class="z-slide-card">
+            <span class="z-pill">#${curIdx}</span>
+            <div class="z-slide-lines">${esc(slideObj.text||"")}</div>
+          </div>
+        </div>
+      </div>`);
+    }else if(ZS.sharedType==="text"){
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">
+        ${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}
+        <div class="z-doc-box">
+          <div class="z-doc-toolbar">
+            <span class="z-pill">📄 ${A("ملف","File")}</span>
+            ${canPresent()?`<button type="button" class="z-btn off" style="height:28px;padding:0 8px;font-size:12px" data-a="zclearshare">✕</button>`:""}
+          </div>
+          <div class="z-slide-card"><div class="z-slide-lines">${esc(ZS.textContent||"")}</div></div>
+        </div>
+      </div>`);
+    }else if(ZS.sharedType==="file"&&ZS.sharedUrl){
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">
+        ${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}
+        <div class="z-avatar-card">
+          <div class="z-avatar-circle">📁</div>
+          <a class="btn t" style="text-decoration:none" href="${esc(ZS.sharedUrl)}" target="_blank" rel="noopener">${A("فتح","Open")}</a>
+          ${canPresent()?`<button type="button" class="z-btn off" style="height:30px;padding:0 10px;font-size:12px" data-a="zclearshare">✕</button>`:""}
+        </div>
+      </div>`);
+    }
+    if(ZS.sharedImg){
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}<img src="${esc(ZS.sharedImg)}" alt=""></div>`);
+    }
+    if(ZS.sharedVid){
+      const hs=hostScreenStream();
+      tiles.push(`<div class="z-tile main-share fill-stage${overrideActive?" stage-override":""}">${overrideActive?`<span class="z-stage-tag">🖥 ${esc(st.stageOwner.name)}</span>`:""}${canPresent()?`<div id="z-vid-slot" style="width:100%;height:100%"></div>`:(hs?`<video id="z-remote-screen-vid" autoplay playsinline muted></video>`:(ZS.liveFrameUrl?`<img id="z-live-frame-img" src="${esc(ZS.liveFrameUrl)}" alt="Video">`:`<video id="z-shared-vid" src="${esc(ZS.sharedVid)}" playsinline autoplay loop></video>`))}</div>`);
+    }
     if(hasCam){
       tiles.push(`<div class="z-tile cam-tile"><video id="zv" autoplay playsinline muted></video></div>`);
     }
-
     stageContent=`${focusTopBar}<div class="z-media-grid">${tiles.join("")}</div>${peersHtml}`;
   }
 
-  const reactionsHtml=ZS.reactions.length
-    ?`<div class="z-reactions-stack">${ZS.reactions.map(r=>`<div class="z-reaction-pop"><span>${esc(r.emoji)}</span><span style="font-size:12px;font-weight:700">${esc(r.who||"")}</span></div>`).join("")}</div>`
+  const reactionsLayer=ZS.reactions.length
+    ?`<div class="z-reactions-stack">${ZS.reactions.map(r=>`<div class="z-reaction-pop">${esc(r.emoji)} <b style="font-size:12px">${esc(r.name||"")}</b></div>`).join("")}</div>`
     :"";
 
-  const hasAnyShareContent=hasScreen||hasSharedDoc||!!ZS.sharedImg||!!ZS.sharedVid||!!ZS.pageDataUrl||!!ZS.liveFrameUrl;
-  const stageClass="z-stage"+(ZS.audioOnly?" audio-only":"")+(hasAnyShareContent?" has-share":"");
+  const hasStageContent=!!(hasAnyVisual||ZS.audioOnly);
 
-  return`<div id="zr" class="z-wrap${ZS.expanded?" expanded":""}" data-zwrap="1">
-    <div class="z-top">
-      <div class="z-top-badge">
-        <span class="z-dot"></span>
-        <span>ZOOM ALNOOR</span>
-        <span class="z-pill" id="z-duration">${formatDuration(ZS.enteredAt?(Date.now()-ZS.enteredAt):0)}</span>
-        <span class="z-pill">👥 ${totalCount}</span>
-      </div>
-      <div class="row" style="margin:0;gap:6px">
-        <button type="button" class="z-btn" style="height:32px;padding:0 10px;font-size:12px" data-a="zexpand">${ZS.expanded?`🗗 ${A("تصغير","Minimize")}`:`⛶ ${A("تكبير","Expand")}`}</button>
-        <button type="button" class="z-btn" style="height:32px;padding:0 10px;font-size:12px" data-a="zcopy">${A("نسخ","Copy")}</button>
-      </div>
+  return`<div id="zr" class="z-wrap${ZS.expanded?" expanded":""}">
+  <div class="z-top">
+    <div class="z-top-badge">
+      <span class="z-dot"></span>
+      <span>ZOOM ALNOOR</span>
+      <span class="z-pill" id="z-duration">${formatDuration(ZS.enteredAt?(Date.now()-ZS.enteredAt):0)}</span>
+      <span class="z-pill">👥 ${totalCount}</span>
     </div>
-    ${overrideBanner}
-    ${hostBar}
-    ${handsBar}
-    ${renderStageAnnotationBar()}
-    <div class="z-body${ZS.side?" with-side":""}">
-      <div class="${stageClass}">${reactionsHtml}${stageContent}${renderStageAnnotationLayer()}</div>
-      ${sideHtml}
+    <div class="row" style="margin:0;gap:6px">
+      <button type="button" class="z-btn" style="height:32px;padding:0 10px;font-size:12px" data-a="zexpand">${ZS.expanded?`🗗 ${A("تصغير","Minimize")}`:`⛶ ${A("تكبير","Expand")}`}</button>
+      <button type="button" class="z-btn" style="height:32px;padding:0 10px;font-size:12px" data-a="zcopy">🔗</button>
     </div>
-    ${ZS.captions?`<div class="z-caption-bar">CC ${myName}</div>`:""}
-    <div class="z-dock">
-      <button type="button" id="zm" class="z-btn${ZS.mic?" on":" off"}" data-a="zt" data-p="mic">${ZS.mic?"🎙":"🎙̸"} <span>${A("صوت","Audio")}</span></button>
-      <button type="button" id="zc" class="z-btn${ZS.cam1?" on":" off"}" data-a="zt" data-p="cam">${ZS.cam1?"📹":"📹̸"} <span>${A("فيديو","Video")}</span></button>
-      <div class="z-divider"></div>
-      ${canPresent()?`<button type="button" id="zs" class="z-btn${hasAnyVisual?" on":""}" data-a="zmenu" data-p="share">↑ <span>${A("مشاركة","Share")}</span></button>`:""}
-      <button type="button" class="z-btn${ZS.side==="people"?" on":""}" data-a="zside" data-p="people">👥 <span>${totalCount}</span></button>
-      <button type="button" class="z-btn${ZS.side==="chat"?" on":""}" data-a="zside" data-p="chat">💬 <span>${A("دردشة","Chat")}</span></button>
-      <button type="button" class="z-btn${ZS.hand||ZS.menu==="react"?" on":""}" data-a="zmenu" data-p="react">☺✋ <span>${A("تفاعل","React")}</span></button>
-      <button type="button" class="z-btn${ZS.menu==="more"?" on":""}" data-a="zmenu" data-p="more">••• <span>${A("المزيد","More")}</span></button>
-      <div class="z-divider"></div>
-      <button type="button" class="z-btn hang" data-a="zstop">${A("مغادرة","Leave")}</button>
+  </div>
+  ${overrideBanner}
+  ${hostBar}
+  ${handsBar}
+  ${renderStageAnnotationBar()}
+  <div class="z-body${ZS.side?" with-side":""}">
+    <div class="z-stage${ZS.audioOnly?" audio-only":""}${hasStageContent?" has-share":""}">
+      ${reactionsLayer}
+      ${stageContent}
+      ${renderStageAnnotationLayer()}
     </div>
-    <div class="z-health-strip">
-      <span class="z-meter">🎙 <span class="z-bar"><i id="z-mic-bar"></i></span></span>
-      <span class="z-pill">${useSFU()?"LiveKit SFU":"P2P WebRTC"}</span>
-      <button type="button" class="z-btn" data-a="zdevices">🎛 ${A("فحص الأجهزة","Test devices")}</button>
-      <button type="button" class="z-btn" data-a="zreconnect">↻ ${A("إعادة الاتصال","Reconnect")}</button>
-      ${st.adm?`<button type="button" class="z-btn" data-a="zrec">${ZS.rec?"⏹":"⏺"} ${A("تسجيل","Record")}</button>`:""}
-    </div>
-    ${popover}
-  </div>`;
+    ${sideHtml}
+  </div>
+  ${popover}
+  ${ZS.captions?`<div class="z-caption-bar">CC: ${ZS.mic?A("المايك نشط...","Mic active..."):A("المايك مكتوم","Mic muted")}</div>`:""}
+  <div class="z-dock">
+    <button type="button" id="zb-more" class="z-btn${ZS.menu==="more"?" on":""}" data-a="zmenu" data-p="more" aria-label="More">⋮</button>
+    ${canPresent()?`<button type="button" id="zb-share" class="z-btn${(hasAnyVisual||ZS.menu==="share")?" on":""}" data-a="zmenu" data-p="share">↑ ${A("مشاركة","Share")}</button>`:""}
+    <button type="button" id="zb-react" class="z-btn${(ZS.hand||ZS.menu==="react")?" on":""}" data-a="zmenu" data-p="react">${ZS.hand?"✋☺":"☺✋"}</button>
+    <button type="button" id="zb-chat" class="z-btn${ZS.side==="chat"?" on":""}" data-a="zside" data-p="chat">💬</button>
+    <button type="button" id="zb-people" class="z-btn${ZS.side==="people"?" on":""}" data-a="zside" data-p="people">👥 ${totalCount}</button>
+    <div class="z-divider"></div>
+    <button type="button" id="zb-spk" class="z-btn${ZS.speaker?" on":" off"}" data-a="zt" data-p="speaker">${ZS.speaker?"🔊":"🔇"}</button>
+    <button type="button" id="zb-cam" class="z-btn${ZS.cam1?" on":" off"}" data-a="zt" data-p="cam">${ZS.cam1?"📹":"📹̸"}</button>
+    <button type="button" id="zb-mic" class="z-btn${ZS.mic?" on":" off"}" data-a="zt" data-p="mic">${ZS.mic?"🎙":"🎙̸"}</button>
+    <div class="z-divider"></div>
+    <button type="button" class="z-btn hang" data-a="zleave" aria-label="Leave">📞✕</button>
+  </div>
+  <div class="z-health-strip">
+    <button type="button" id="zb-qmic" class="z-btn${ZS.mic?" on":""}" data-a="zquickmic">🎙 ${ZS.mic?A("المايك يعمل","Mic working"):A("فحص المايك","Test mic")}</button>
+    <button type="button" id="zb-qcam" class="z-btn${ZS.cam1?" on":""}" data-a="zquickcam">📹 ${ZS.cam1?A("الكاميرا تعمل","Camera working"):A("فحص الكاميرا","Test camera")}</button>
+    <span class="z-meter"><span>🎚</span><span class="z-bar"><i id="z-mic-bar"></i></span></span>
+    <span id="zs" style="color:#93c5fd"></span>
+  </div>
+</div>`;
 }
 
 function vZoom(){
-  if(!st.user)return vLogin();
-  const z=st.zoom;
-  const canHost=canPresent();
-  const active=(!z||Date.now()-z.ts<=864e5)&&z?.live!==false;
-  const joinBtn=`<button type="button" class="btn t" data-a="zjoin">${A("دخول الغرفة","Join room")}</button>`;
-  const adminOpen=st.adm?`<div class="card"><h3>${A("بدء جلسة جديدة","Start session")}</h3><input id="zt" placeholder="${A("عنوان الجلسة","Session title")}"><div style="height:8px"></div><button type="button" class="btn t" data-a="zstart">${A("بدء","Start")}</button></div>`:"";
-  if(inRoom()){
-    joinRoom();
-    startZoomRealtimeSubs();
-    return zroom();
-  }
-  if(!active&&!canHost)return`<h1>ZOOM ALNOOR</h1><div class="card"><p class="sub">${A("لا يوجد بث مباشر حالياً","No live session right now")}</p><div class="row"><button type="button" class="btn g" data-a="goRoute" data-p="dashboard">${A("العودة إلى لوحتي","Back to my dashboard")}</button></div></div>`;
-  if(canHost&&!active)return`<h1>ZOOM ALNOOR</h1>${adminOpen}`;
-  const isPasscodeRoom=!!(z&&z.pass);
-  const passcodeBox=isPasscodeRoom?`<label style="max-width:320px">${A("أدخل رمز الدخول للغرفة","Enter room passcode")}<input id="zpass" type="text" autocomplete="off" placeholder="${A("رمز الغرفة","Room passcode")}"></label>`:`<p class="sub">${A("هذه الغرفة مفتوحة للأعضاء المسجلين دون الحاجة لرمز إضافي.","This room is open for signed-in members without an extra passcode.")}</p>`;
-  return`<h1>ZOOM ALNOOR</h1><div class="card"><h3>${esc(z?.title||A("جلسة مباشرة","Live session"))}</h3><p class="sub">${esc(z?.pass||"")}</p>${passcodeBox}<div class="row">${joinBtn}</div></div>${st.adm?`<div style="height:12px"></div>`+adminOpen:""}`;
+ const z=st.zoom;
+ const header=`<div class="row" style="justify-content:space-between;align-items:center"><h1>ZOOM ALNOOR</h1><button type="button" class="btn g" data-a="deviceCheck">🎛 ${A("فحص الصوت والكاميرا","Check audio & camera")}</button></div>`;
+ if(!z)return header+`<div class="card"><p>${A("لا توجد محاضرة جارية حالياً.","No live lecture right now.")}</p></div>`;
+ const open=canPresent()||st.zok==z.ts;
+ if(!open)return header+`<div class="card" style="max-width:440px"><h3>${esc(z.title||A("محاضرة مباشرة","Live lecture"))}</h3><p class="sub">${A("أدخل الرمز للانضمام","Enter code to join")}</p><div class="row"><input id="zc" type="password" dir="ltr" placeholder="${A("الرمز","Code")}" data-e="zjoin"><button type="button" class="btn" data-a="zjoin">${A("دخول","Join")}</button></div></div>`;
+ joinRoom();
+ return header+zroom();
 }
 
 function vAdm(){
- if(!st.adm)return st.user?`<h1>${A("غير مصرح","Forbidden")}</h1>`:vLogin();
- const c=route().replace(/^adm-?/,"")||"ads";
- const tabs=[["ads",A("الإعلانات","Ads")],["courses",A("الدورات","Courses")],["vols",A("التطوعات","Volunteering")],["teamJoin",A("الانضمام لتيم","Join Team")],["lecs",A("المحاضرات","Lectures")],["team",A("المؤسسون","Founders")],["about",A("عن النور","About")],["revs",A("الفيدباك","Reviews")],["regs",A("المسجلون","Registrations")],["comm",A("الرسائل والصلاحيات","Messages & roles")]];
- const col=colOf(c);
- const rows=(c=="courses"||c=="vols"||c=="teamJoin")?st.items.filter(i=>i.kind==(c=="vols"?"v":c=="teamJoin"?"s":"c")):c=="team"?[1,2,3,4].map(i=>team().find(x=>x.id=="f"+i)||{id:"f"+i}):st[col]||[];
- const fRows=st.all.filter(r=>(!st.filt||r.item===st.filt)&&(!st.rs||r.status===st.rs));
- const hasRegItem=(id,kind)=>st.all.some(r=>r.item===id||(!kind&&r.item==="lec_"+id));
- const delBtn=(c,id)=>hasRegItem(id,c=="lecs"?"":c)?`<span class="sub">${A("مرتبط بتسجيلات؛ لا يُحذف","Has registrations; kept")}</span>`:`<button type="button" class="btn g" data-a="del" data-p="${c}|${id}">${A("حذف","Delete")}</button>`;
- const acc={ads:"image/*,video/*",courses:"image/*",vols:"image/*",teamJoin:"image/*",team:"image/*"}[c];
-
- const usersDialogHtml=`<dialog id="admin-users-modal" class="users-dialog">
-   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-     <h2 style="margin:0">👥 ${A("المسجلون في المنصة","Registered platform users")} (${st.studs.length})</h2>
-     <button type="button" class="btn g" data-a="closeUsersModal">✕ ${A("إغلاق","Close")}</button>
+ const fl=st.filt?st.all.filter(r=>r.item==st.filt):st.all;
+ const items=[...st.items.map(i=>[i.id,i.t]),...st.lecs.map(l=>["lec_"+l.id,l.title])];
+ const rows=(c,a,acc)=>a.map(o=>`<details><summary>${esc(o.t||o.title||o.name)}</summary>${ef(c,o,acc)}</details>`).join("");
+ return`<h1>${A("إدارة النور","Admin")}</h1>
+ <div class="stats" style="margin-bottom:16px"><div><b>${st.studs.length}</b>${A("الطلاب","Students")}</div><div><b>${st.all.length}</b>${A("التسجيلات","Registrations")}</div><div><b>${st.all.filter(r=>r.status=="pending").length}</b>${A("بانتظار","Pending")}</div></div>
+ ${vCommunicationAdmin()}
+ <div class="card" style="margin-bottom:18px;border:2px solid var(--teal)">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+     <div>
+       <h2 style="margin:0">👥 ${A("سجل الطلاب المسجلين بالمنصة","Registered Platform Students")} (${st.studs.length})</h2>
+       <p class="sub" style="margin:4px 0 0">${A("يفتح في نافذة مستقلة منظمة بدون تداخل مع باقي الأقسام.","Opens in a clean dedicated modal window with zero overlap.")}</p>
+     </div>
+     <button type="button" class="btn t" data-a="openUsersModal">📋 ${A("عرض جميع المسجلين","View all registered users")} (${st.studs.length})</button>
    </div>
-   <div class="scroll"><table>
-     <tr><th>${A("الاسم","Name")}</th><th>${A("البريد","Email")}</th><th>${A("الهاتف","Phone")}</th><th>${A("التخصص","Major")}</th><th>${A("الجامعة","University")}</th></tr>
-     ${st.studs.map(u=>`<tr><td>${esc(u.name||"")}</td><td dir="ltr">${esc(u.email||"")}</td><td dir="ltr">${esc(u.phone||"")}</td><td>${esc(u.major||"")}</td><td>${esc(u.uni||"")}</td></tr>`).join("")||`<tr><td colspan="5">${none()}</td></tr>`}
-   </table></div>
- </dialog>`;
-
- return`<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
-   <h1>${A("لوحة الإدارة","Admin")}</h1>
-   <button type="button" class="btn t" data-a="openUsersModal">👥 ${A("عرض الأشخاص المسجلين بالمنصة","View registered users")} (${st.studs.length})</button>
  </div>
- <div class="atb">${tabs.map(([k,l])=>`<button type="button" class="${c==k?"on":""}" data-a="goRoute" data-p="adm-${k}">${l}</button>`).join("")}</div><div style="height:14px"></div>`+
- (c=="about"?`<div class="card"><textarea id="ab">${esc(about())}</textarea><div style="height:8px"></div><button type="button" class="btn t" data-a="saveAb">${A("حفظ","Save")}</button></div>`:
-  c=="revs"?`<div class="grid">${st.revs.map(r=>`<div class="card"><div style="color:#F5A623">${stars(r.s)}</div><p>${esc(r.c)}</p><span class="sub">${esc(r.n)} • ${r.ok?A("منشور","Approved"):A("بانتظار الموافقة","Pending")}</span><div class="row">${!r.ok?`<button type="button" class="btn t" data-a="ap" data-p="${r.id}">${A("موافقة","Approve")}</button>`:""}<button type="button" class="btn g" data-a="delrev" data-p="${r.id}">${A("حذف","Delete")}</button></div></div>`).join("")||none()}</div>`:
-  c=="regs"?`<div><div class="row"><select data-c="filt"><option value="">${A("الكل","All")}</option>${st.items.map(i=>`<option value="${i.id}"${st.filt==i.id?" selected":""}>${esc(i.t)}</option>`).join("")}</select><select data-c="rs"><option value="">${A("كل الحالات","All statuses")}</option><option value="pending"${st.rs=="pending"?" selected":""}>${A("قيد الانتظار","Pending")}</option><option value="ok"${st.rs=="ok"?" selected":""}>${A("مقبول","Accepted")}</option><option value="done"${st.rs=="done"?" selected":""}>${A("مكتمل","Done")}</option></select><button type="button" class="btn t" data-a="acceptAll" ${st.bulkBusy?"disabled":""}>${A("قبول الكل","Accept all")}</button></div><p id="bulk-progress" role="status">${esc(st.bulkProgress)}</p><div class="scroll"><table><tr><th>${A("الاسم","Name")}</th><th>${A("الواتساب","WhatsApp")}</th><th>${A("النشاط","Activity")}</th><th>${A("الحالة","Status")}</th><th>${A("إجراء","Action")}</th></tr>${fRows.map(r=>`<tr><td>${esc(r.name||"")}</td><td dir="ltr">${esc(r.phone||"")}</td><td>${esc(r.title||"")}</td><td>${tag(r.status||"pending")}</td><td><button type="button" class="btn t" data-a="st" data-p="${r.uid}|${r.item}|ok">${A("قبول","Accept")}</button> <button type="button" class="btn g" data-a="st" data-p="${r.uid}|${r.item}|done">${A("إتمام","Done")}</button> <button type="button" class="btn g" data-a="st" data-p="${r.uid}|${r.item}|pending">${A("انتظار","Pending")}</button></td></tr>`).join("")}</table></div></div>`:
-  c=="comm"?vCommunicationAdmin():
-  `<div>${c!="team"?af(c,acc,c=="courses"?"c":c=="vols"?"v":c=="teamJoin"?"s":null):""}<div style="height:14px"></div><div class="grid">${rows.map(o=>`<div class="card">${o.photo||o.src?`<img src="${esc(o.photo||o.src)}" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-bottom:8px" alt="">`:""}${ef(c,o,acc)}</div>`).join("")}</div></div>`)+
-  usersDialogHtml}
+ <h2>🎥 ZOOM ALNOOR</h2><div class="card">${st.zoom?`<p><span class="tag r">● LIVE</span> <b>${esc(st.zoom.title)}</b></p><div class="row"><button type="button" class="btn t" data-a="zopen">${A("دخول البث","Open room")}</button><button type="button" class="btn n" data-a="zend">${A("إنهاء المحاضرة","End lecture")}</button></div>`
+ :`<div class="fld"><input id="zt" placeholder="${A("عنوان المحاضرة","Lecture title")}"><input id="zp" dir="ltr" placeholder="${A("رمز الدخول","Join code")}"><input id="zcop1" placeholder="${A("اسم مسؤول الشاشة 1 (اختياري)","Co-presenter 1 name (optional)")}"><input id="zcop2" placeholder="${A("اسم مسؤول 2 (اختياري)","Co-presenter 2 (optional)")}"></div><button type="button" class="btn" data-a="zstart">${A("بدء المحاضرة","Start lecture")}</button>`}</div>
+ <h2>${A("المسجلون","Registrations")}</h2><div class="card"><div class="row" style="margin-top:0;margin-bottom:10px"><select data-c="filt"><option value="">${A("الكل","All")} (${st.all.length})</option>${items.map(([k,t])=>`<option value="${k}"${st.filt==k?" selected":""}>${esc(t)}</option>`).join("")}</select><button type="button" class="btn g" data-a="csv">CSV ⬇</button></div>
+ <div class="scroll"><table><thead><tr><th>${A("الاسم","Name")}</th><th>${A("الهاتف","Phone")}</th><th>${A("الإيميل","Email")}</th><th>${A("البند","Item")}</th><th>${A("الحالة","Status")}</th></tr></thead><tbody>
+ ${fl.map(r=>`<tr><td>${esc(r.name||"-")}</td><td dir="ltr">${esc(r.phone||"-")}</td><td dir="ltr">${esc(r.email||"-")}</td><td>${esc(r.title)}</td><td><select data-c="st" data-u="${r.uid}" data-i="${r.item}">${[["pending",A("قيد الانتظار","Pending")],["ok",A("مقبول","Accepted")],["done",A("مكتمل","Done")]].map(([v,l])=>`<option value="${v}"${(r.status||"pending")==v?" selected":""}>${l}</option>`).join("")}</select></td></tr>`).join("")}
+ </tbody></table></div></div>
+ <h2>${A("الإعلانات","Announcements")}</h2>${af("ads","image/*,video/*")}${rows("ads",st.ads,"image/*,video/*")}
+ <h2>${A("الدورات","Courses")}</h2>${af("courses","image/*","c")}${rows("courses",st.items.filter(i=>i.kind=="c"),"image/*")}
+ <h2>${A("الانضمام لتيم","Join Team")}</h2>${af("teamJoin","image/*","s")}${rows("teamJoin",st.items.filter(i=>i.kind=="s"),"image/*")}
+ <h2>${A("التطوعات","Volunteering")}</h2>${af("vols","image/*","v")}${rows("vols",st.items.filter(i=>i.kind=="v"),"image/*")}
+ <h2>${A("المحاضرات","Lectures")}</h2>${af("lecs",null)}${rows("lecs",st.lecs,null)}
+ <h2>${A("الفيدباك","Feedback")}</h2>${st.revs.map(r=>`<div class="card" style="margin-bottom:8px"><b>${esc(r.n)}</b> · ${stars(r.s)}<p>${esc(r.c)}</p><div class="row"><button type="button" class="btn t" data-a="rev" data-p="${r.id}|${r.ok?0:1}">${r.ok?A("إخفاء","Hide"):A("اعتماد","Approve")}</button><button type="button" class="btn g" data-a="del" data-p="reviews|${r.id}">${A("حذف","Delete")}</button></div></div>`).join("")||none()}
+ <h2>${A("عن النور والمؤسسون","About & Founders")}</h2><div class="card"><textarea id="ab">${esc(about())}</textarea><div style="height:8px"></div><button type="button" class="btn t" data-a="sab">${A("حفظ","Save")}</button></div>
+ <div class="grid" style="margin-top:14px">${team().map(m=>`<div class="card" style="text-align:center">${m.photo?`<img class="av" src="${esc(m.photo)}">`:`<div class="av">${esc(m.id)}</div>`}${ef("team",m,"image/*")}</div>`).join("")}</div>`;
+}
 
-const vHome=()=>st.user?vDash():vLogin();
-const ROUTES={dashboard:vDash,courses:()=>vItems("c"),volunteering:()=>vItems("v"),"team-join":()=>vItems("s"),ads:vAds,lectures:vLec,inbox:vInbox,feedback:vFb,about:vAbout,"zoom-alnoor":vZoom,login:vLogin,"admin-secret-portal":vAdm,"adm-ads":vAdm,"adm-courses":vAdm,"adm-vols":vAdm,"adm-teamJoin":vAdm,"adm-lecs":vAdm,"adm-team":vAdm,"adm-about":vAdm,"adm-revs":vAdm,"adm-regs":vAdm,"adm-comm":vAdm};
+function renderUsersModal(){
+  let dlg=$("alnoor-users-modal");
+  if(!st.usersModalOpen||!st.adm){
+    if(dlg){try{dlg.close()}catch(e){}dlg.remove()}
+    return;
+  }
+  if(!dlg){
+    dlg=document.createElement("dialog");
+    dlg.id="alnoor-users-modal";
+    dlg.className="users-dialog";
+    document.body.appendChild(dlg);
+    dlg.addEventListener("cancel",e=>{e.preventDefault();st.usersModalOpen=false;renderUsersModal()});
+    dlg.addEventListener("click",e=>{if(e.target===dlg){st.usersModalOpen=false;renderUsersModal()}});
+  }
+  dlg.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;border-bottom:2px solid var(--ink);padding-bottom:10px">
+      <h2 style="margin:0">👥 ${A("الطلاب المسجلون بالمنصة","Registered Students")} (${st.studs.length})</h2>
+      <button type="button" class="btn g" style="padding:6px 12px;min-height:36px" data-a="closeUsersModal">✕ ${A("إغلاق","Close")}</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>${A("الاسم","Name")}</th><th>${A("الهاتف","Phone")}</th><th>${A("الإيميل","Email")}</th><th>${A("التخصص","Major")}</th><th>${A("الجامعة","University")}</th></tr></thead>
+        <tbody>${st.studs.map(s=>`<tr><td>${esc(s.name||"-")}</td><td dir="ltr">${esc(s.phone||"-")}</td><td dir="ltr">${esc(s.email||"-")}</td><td>${esc(s.major||"-")}</td><td>${esc(s.uni||"-")}</td></tr>`).join("")||`<tr><td colspan="5">${A("لا يوجد مسجلون بعد","No registered users yet")}</td></tr>`}</tbody>
+      </table>
+    </div>
+  `;
+  if(!dlg.open)try{dlg.showModal()}catch(e){}
+}
+
+const ONBOARD_SEEN_KEY="alnoor_onboarding_v2";
+let onboardDialog=null,onboardTrigger=null,onboardStep=0;
+const onboardingSteps=()=>[
+  {symbol:"✚",title:A("أهلاً بك في منصة النور","Welcome to Al-Noor"),body:A("منصة تطوعية وتعليمية تجمع الطلاب في مكان واحد: تطوّع في الحملات، انضم إلى فرق النور، وتابع المحاضرات والبث المباشر.","A volunteering and learning platform bringing students together: join campaigns, apply to Al-Noor teams, and attend live lectures."),note:A("البيانات التي تحفظها في لوحتي تُستخدم لتسهيل قبولك في الفرص والتواصل معك.","Details saved in My Dashboard help confirm your registrations and keep you updated.")},
+  {symbol:"👤",title:A("أكمل ملفك الشخصي أولاً","Complete your profile first"),body:A("قبل التسجيل في أي دورة أو تطوع أو انضمام لتيم، أدخل اسمك الثلاثي ورقم هاتفك وتخصصك في صفحة «لوحتي» ثم اضغط حفظ.","Before applying to any course, volunteering, or team join, enter your full name, phone, and major in My Dashboard and press Save."),note:A("بدون رقم هاتف واسم واضح قد يتأخر تأكيد تسجيلك من الإدارة.","Without a clear name and phone number, registration confirmation may be delayed.")},
+  {symbol:"🎓",title:A("الدورات والتطوعات والانضمام لتيم","Courses, Volunteering & Team Join"),body:A("تصفّح الفرص المتاحة من زر القائمة الجانبية، ثم اضغط «سجّل الآن». ستظهر حالة طلبك فوراً، وعند القبول سيظهر رمز QR.","Browse available opportunities from the side menu and press Apply now. Your status updates live, and a QR code appears once accepted.")},
+  {symbol:"🎥",title:A("المحاضرات المباشرة ZOOM ALNOOR","Live lectures on ZOOM ALNOOR"),body:A("عند وجود محاضرة مباشرة ستظهر شارة LIVE. أدخل رمز الجلسة للانضمام، واستخدم المايك أو رفع اليد أو الشات التفاعلي.","When a session is live, a LIVE badge appears. Enter the session code to join and use mic, raise hand, or live chat.")},
+  {symbol:"✉️",title:A("صندوق الرسائل والإشعارات","Message Inbox & Notifications"),body:A("قرارات القبول وروابط مجموعات الدورات والتطوعات والانضمام لتيم والإعلانات تصل إلى صندوق الرسائل ويمكن تفعيلها على جهازك.","Acceptance decisions, course/volunteering/team group links, and announcements arrive in your Message Inbox and can alert your device.")}
+];
+function onboardingWave(){return`<svg viewBox="0 0 320 32" fill="none" aria-hidden="true"><path d="M4 16H96L110 7L124 26L138 11L150 16H316" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+function onboardingSeen(){try{return localStorage.getItem(ONBOARD_SEEN_KEY)==="1"}catch(e){return true}}
+function markOnboardingSeen(){try{localStorage.setItem(ONBOARD_SEEN_KEY,"1")}catch(e){}}
+function closeOnboarding(){markOnboardingSeen();if(onboardDialog){onboardDialog.close();onboardDialog.remove();onboardDialog=null}onboardTrigger?.focus();onboardTrigger=null}
+function renderOnboardingStep(){
+  if(!onboardDialog)return;
+  const steps=onboardingSteps(),total=steps.length;
+  onboardStep=Math.max(0,Math.min(total-1,onboardStep));
+  const step=steps[onboardStep],last=onboardStep===total-1;
+  onboardDialog.setAttribute("aria-label",`${step.title} (${onboardStep+1}/${total})`);
+  onboardDialog.innerHTML=`<div class="onboard-head"><span>${A("دليل منصة النور","Al-Noor guide")} · ${onboardStep+1} / ${total}</span><button type="button" class="onboard-skip" data-ob="skip">${A("تخطي","Skip")}</button></div>
+    <div class="onboard-art"><div class="onboard-symbol" aria-hidden="true">${step.symbol}</div>${onboardingWave()}</div>
+    <div class="onboard-body"><h2 tabindex="-1">${esc(step.title)}</h2><p>${esc(step.body)}</p>${step.note?`<div class="onboard-note">${esc(step.note)}</div>`:""}</div>
+    <ol class="onboard-progress" aria-hidden="true">${steps.map((_,i)=>`<li class="${i<onboardStep?"complete":""}"${i===onboardStep?' aria-current="step"':""}></li>`).join("")}</ol>
+    <div class="onboard-foot"><button type="button" class="btn g" data-ob="prev"${onboardStep===0?" disabled":""}>${A("السابق","Back")}</button><span class="onboard-count">${onboardStep+1} / ${total}</span><button type="button" class="btn t" data-ob="next">${last?A("ابدأ الآن","Get started"):A("التالي","Next")}</button></div>`;
+  onboardDialog.querySelector("h2")?.focus();
+}
+function openOnboarding(trigger=document.activeElement){
+  if(!st.user)return;
+  if(onboardDialog){onboardStep=0;renderOnboardingStep();return}
+  onboardTrigger=trigger instanceof HTMLElement?trigger:null;
+  onboardStep=0;
+  onboardDialog=document.createElement("dialog");
+  onboardDialog.className="onboard-dialog";
+  onboardDialog.addEventListener("cancel",e=>{e.preventDefault();closeOnboarding()});
+  onboardDialog.addEventListener("click",e=>{
+    const button=e.target.closest("[data-ob]");
+    if(!button)return;
+    const action=button.dataset.ob;
+    if(action==="skip")closeOnboarding();
+    else if(action==="prev"){onboardStep--;renderOnboardingStep()}
+    else if(action==="next"){if(onboardStep>=onboardingSteps().length-1)closeOnboarding();else{onboardStep++;renderOnboardingStep()}}
+  });
+  document.body.appendChild(onboardDialog);
+  renderOnboardingStep();
+  onboardDialog.showModal();
+}
+function maybeStartOnboarding(){
+  if(st.ready&&st.user&&!st.adm&&!onboardingSeen()&&!onboardDialog&&route()!=="zoom-alnoor")openOnboarding();
+}
 
 function setMenuOpen(open){
   st.menuOpen=!!open;
@@ -3145,723 +3250,882 @@ function setMenuOpen(open){
   if(drawer){drawer.classList.toggle("open",st.menuOpen);drawer.setAttribute("aria-hidden",st.menuOpen?"false":"true")}
   if(backdrop)backdrop.classList.toggle("open",st.menuOpen);
   if(btn)btn.setAttribute("aria-expanded",st.menuOpen?"true":"false");
+  document.body.style.overflow=st.menuOpen?"hidden":"";
 }
 
 function draw(){
- const r=route(),unread=unreadMessages();
- if(r!=="zoom-alnoor"&&ZS.joined)zStop();
- if(r=="ads")clearTimeout(AT);
- const brandName=A("منصة النور","Al-Noor");
- $("bn").textContent=brandName;
- if($("menu-label"))$("menu-label").textContent=A("القائمة","Menu");
- if($("drawer-brand"))$("drawer-brand").textContent=A("أقسام المنصة","Sections");
- if($("menu-dot"))$("menu-dot").hidden=!(st.user&&unread>0);
- $("lg").textContent=st.lang=="ar"?"EN":"ع";$("lo").textContent=st.user?A("خروج","Out"):A("دخول","In");
+ clearTimeout(AT);const r=route();if(r!="zoom-alnoor")zStop();
+ document.documentElement.lang=st.lang;document.documentElement.dir=st.lang=="ar"?"rtl":"ltr";
+ $("bn").textContent=A("منصة النور","Al-Noor");$("ft").textContent=A("منصة النور — جميع الحقوق محفوظة","Al-Noor Platform — All rights reserved");
+ $("lg").textContent=st.lang=="ar"?"English":"العربية";$("lo").textContent=A("خروج","Sign out");$("lo").style.display=st.user?"":"none";
+ if($("onboard-help")){$("onboard-help").textContent=A("دليل المنصة","Platform guide");$("onboard-help").style.display=st.user?"":"none"}
  if($("inbox-label"))$("inbox-label").textContent=A("الرسائل","Messages");
- if($("onboard-help"))$("onboard-help").textContent=A("دليل المنصة","Platform guide");
+ if($("menu-label"))$("menu-label").textContent=A("القائمة","Menu");
+ if($("drawer-brand"))$("drawer-brand").textContent=A("أقسام منصة النور","Al-Noor Sections");
+ const unread=unreadMessages();
+ if($("menu-dot"))$("menu-dot").hidden=!(st.user&&(unread>0||st.zoom));
  updateInboxBadge();
- $("ft").textContent=A("منصة النور • تطوع وتعليم ومجتمع طلابي","Al-Noor • Volunteering, learning & student community");
-
- const mainItems=st.user
-  ?[["dashboard","🏠",A("لوحتي","My dashboard")],["courses","🎓",A("الدورات","Courses")],["volunteering","🌱",A("التطوعات","Volunteering")],["team-join","🤝",A("الانضمام لتيم","Join Team")],["ads","📣",A("الإعلانات","Announcements")],["lectures","🎥",A("المحاضرات","Lectures")],["inbox","✉",A("صندوق الرسائل","Inbox"),unread||""],["feedback","⭐",A("الفيدباك","Feedback")],["about","✚",A("عن النور","About")]]
-  :[["login","🔑",A("دخول Google","Google sign-in")],["about","✚",A("عن النور","About")]];
-
- const roomItems=st.user&&st.zoom&&st.zoom.live!==false
-  ?[["zoom-alnoor","🔴","ZOOM ALNOOR",A("مباشر","Live")]]:[];
-
- const adminItems=st.adm
-  ?[["adm-ads","📣",A("الإعلانات","Ads")],["adm-courses","🎓",A("الدورات","Courses")],["adm-vols","🌱",A("التطوعات","Volunteering")],["adm-teamJoin","🤝",A("الانضمام لتيم","Join Team")],["adm-lecs","🎥",A("المحاضرات","Lectures")],["adm-team","👥",A("المؤسسون","Founders")],["adm-about","ℹ",A("عن النور","About")],["adm-revs","⭐",A("الفيدباك","Reviews")],["adm-regs","📋",A("طلبات التسجيل","Registrations")],["adm-comm","✉",A("الرسائل والصلاحيات","Messages & roles")]]:[];
-
- const renderDrawerGroup=(title,list)=>{
-   if(!list.length)return"";
-   return`<div><div class="drawer-sec-lbl">${esc(title)}</div><div class="drawer-group">${list.map(([k,ico,l,badge])=>`<a class="drawer-link${r===k?" on":""}" href="#${k}" data-nav-link="1"><span class="dl-main"><span class="dl-ico">${ico}</span><span>${esc(l)}</span></span>${badge!==undefined&&badge!==""?`<span class="drawer-pill">${esc(String(badge))}</span>`:""}</a>`).join("")}</div></div>`;
- };
-
- $("nav").innerHTML=
-  renderDrawerGroup(A("الأقسام الرئيسية","Main sections"),mainItems)+
-  renderDrawerGroup(A("الغرفة المباشرة","Live room"),roomItems)+
-  renderDrawerGroup(A("إدارة المنصة","Administration"),adminItems);
-
- if(!st.ready){$("app").innerHTML=`<p class="sub">${A("جارٍ التحميل…","Loading…")}</p>`;return}
- $("app").innerHTML=(ROUTES[r]||vHome)();
- if(st.usersModalOpen&&r.startsWith("adm")){
-   const dlg=$("admin-users-modal");
-   if(dlg&&!dlg.open)dlg.showModal();
+ const navEl=$("nav");
+ if(navEl){
+   if(st.user){
+     const mainLinks=[
+       ["dashboard","🏠",A("لوحتي","My Dashboard"),""],
+       ["inbox","✉",A("صندوق الرسائل","Message Inbox"),unread?`<span class="drawer-pill" style="background:var(--red);color:#fff">${unread}</span>`:""],
+       ["ads","📢",A("الإعلانات","Announcements"),""],
+       ["courses","🎓",A("الدورات","Courses"),""],
+       ["team-join","🤝",A("الانضمام لتيم","Join Team"),""],
+       ["volunteering","💛",A("التطوعات","Volunteering"),""],
+       ["lectures","🎬",A("المحاضرات","Lectures"),""],
+       ["zoom-alnoor","🎥","ZOOM ALNOOR",st.zoom?`<span class="drawer-pill" style="background:var(--red);color:#fff">● LIVE</span>`:""]
+     ];
+     const moreLinks=[
+       ["feedback","⭐",A("الفيدباك","Feedback"),""],
+       ["about","✚",A("عن النور والمؤسسون","About & Founders"),""],
+       ...(st.adm?[["admin-secret-portal","🛡️",A("لوحة الإدارة","Admin Panel"),""]]:[])
+     ];
+     const renderGroup=(title,items)=>`<div>
+       <div class="drawer-sec-lbl">${title}</div>
+       <div class="drawer-group">${items.map(([p,ico,lbl,badge])=>`<a class="drawer-link${r==p?" on":""}" href="#${p}" data-a="goRoute" data-p="${p}"><span class="dl-main"><span class="dl-ico">${ico}</span><span>${lbl}</span></span>${badge}</a>`).join("")}</div>
+     </div>`;
+     navEl.innerHTML=renderGroup(A("التنقل الرئيسي","Main Navigation"),mainLinks)+renderGroup(A("المجتمع والإدارة","Community & Admin"),moreLinks);
+   }else{
+     const guestLinks=[
+       ["login","🔐",A("تسجيل الدخول","Sign In"),""],
+       ["about","✚",A("عن النور والمؤسسون","About & Founders"),""]
+     ];
+     navEl.innerHTML=`<div>
+       <div class="drawer-sec-lbl">${A("مرحباً بك","Welcome")}</div>
+       <div class="drawer-group">${guestLinks.map(([p,ico,lbl,badge])=>`<a class="drawer-link${r==p?" on":""}" href="#${p}" data-a="goRoute" data-p="${p}"><span class="dl-main"><span class="dl-ico">${ico}</span><span>${lbl}</span></span>${badge}</a>`).join("")}</div>
+     </div>`;
+   }
  }
- if(r=="ads")adShow(0);
- if(r=="zoom-alnoor"&&inRoom())attachMediaElements();
+ if(!st.ready){$("app").innerHTML=`<p class="sub">${A("جاري التحميل...","Loading...")}</p>`;return}
+ const w=ok?"":`<div class="warn">⚠️ ${A("أضف مفاتيح Firebase في أعلى الكود لتفعيل الحفظ والدخول.","Add your Firebase config at the top of the file to enable auth and saving.")}</div>`;
+ if(!st.user){$("app").innerHTML=w+(r=="about"?vAbout():vLogin());return}
+ startZoomRealtimeSubs();
+ const pages={dashboard:vDash,inbox:vInbox,volunteering:()=>vItems("v"),courses:()=>vItems("c"),"team-join":()=>vItems("s"),ads:vAds,lectures:vLec,"zoom-alnoor":vZoom,feedback:vFb,about:vAbout,"admin-secret-portal":()=>st.adm?vAdm():vDash};
+ $("app").innerHTML=w+(pages[r]||vDash)();
+ if(r=="ads")adShow(AI);
+ if(r=="zoom-alnoor"){
+   attachMediaElements();
+   startDurationTicker();
+   if(ZS.side==="chat")scrollChatToBottom(true);
+ }else{
+   stopDurationTicker();
+ }
+ Object.keys(st.crops).forEach(syncCropPreview);
+ renderUsersModal();
+ maybeStartOnboarding();
+}
+
+function zs(m){const e=$("zs");if(e)e.textContent=m}
+
+async function setRaisedHand(raised){
+  ZS.hand=raised?1:0;
+  if(db&&st.user&&st.zoom){
+    try{
+      await setDoc(doc(db,"zoom_hands",st.user.uid),{
+        uid:st.user.uid,
+        roomId:String(st.zoom.ts),
+        name:displayName(),
+        raised:!!raised,
+        ts:Date.now()
+      },{merge:true});
+    }catch(e){console.error(e)}
+  }
+}
+
+async function startMicStream(){
+  const constraints=deviceChoice.mic
+    ?{audio:{deviceId:{exact:deviceChoice.mic},echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000}}
+    :{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000}};
+  const s=await navigator.mediaDevices.getUserMedia(constraints);
+  s.getAudioTracks().forEach(t=>{t.contentHint="speech";t.enabled=true});
+  ZS.micStream=s;ZS.mic=1;
+  startAudioMeter(s);
+  await syncTracksToPeers();
+  return s;
+}
+
+async function startCamStream(){
+  const q=ZS.batterySaver?[640,360]:[1280,720];
+  const constraints=deviceChoice.cam
+    ?{video:{deviceId:{exact:deviceChoice.cam},width:{ideal:q[0]},height:{ideal:q[1]},frameRate:{ideal:24,max:30}},audio:false}
+    :{video:{facingMode:"user",width:{ideal:q[0]},height:{ideal:q[1]},frameRate:{ideal:24,max:30}},audio:false};
+  const s=await navigator.mediaDevices.getUserMedia(constraints);
+  ZS.cam=s;ZS.cam1=1;
+  await syncTracksToPeers();
+  return s;
 }
 
 function zStop(){
+  stopAudioMeter();
   stopDurationTicker();
   stopLiveFrameSync();
-  releaseStageOverrideIfOwner();
-  ZS.sfuEpoch++;ZS.joined=0;ZS.sigReady=0;ZS.roomId="";ZS.enteredAt=0;ZS.roomUnsubs.forEach(f=>f());ZS.roomUnsubs=[];ZS.pendingSignals.clear();ZS.chatSeen.clear();zoomSubStarted=false;
+  ZS.menu=null;
+  ZS.sfuEpoch++;ZS.sfuConnecting=false;ZS.sfuTracks.clear();
+  try{ZS.sfu?.disconnect()}catch(e){}ZS.sfu=null;releaseWakeLock();
   clearInterval(ZS.presenceTimer);ZS.presenceTimer=0;
-  releaseWakeLock();stopAudioMeter();
-  try{ZS.rtcUnsub?.()}catch(e){}ZS.rtcUnsub=null;ZS.presSig=undefined;ZS.stageSig=undefined;ZS.stageSender="";
-  try{ZS.sfu?.disconnect()}catch(e){}ZS.sfu=null;ZS.sfuTracks.clear();
-  ZS.peers.forEach((_,uid)=>closePeer(uid));ZS.remoteStreams.clear();syncAudioElements();
-  if(db&&st.user){setDoc(doc(db,"zoom_presence",st.user.uid),{active:false,cam:false,sharing:false,lastSeen:Date.now()},{merge:true}).catch(()=>{})}
-  ZS.micStream?.getTracks().forEach(t=>t.stop());ZS.micStream=null;
-  ZS.cam?.getTracks().forEach(t=>t.stop());ZS.cam=null;
-  ZS.scr?.getTracks().forEach(t=>t.stop());ZS.scr=null;
-  ZS.vidShareStream=null;dropVidEl();
-  if(ZS.rec&&ZS.rec.state!="inactive")ZS.rec.stop();ZS.rec=null;ZS.ch=[];
-  ZS.hand=0;ZS.mic=0;ZS.cam1=0;ZS.menu=null;ZS.side=null;
-  ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.sharedType="";ZS.pageDataUrl="";ZS.liveFrameUrl="";ZS.pdfDoc=null;ZS.pdfNumPages=1;ZS.pdfPage=1;ZS.slides=[];ZS.slideIdx=1;ZS.textContent="";ZS.screenActive=0;ZS.reactions=[];ZS.msgs=[];ZS.hands={};ZS.presence={};ZS.roomCtrl={allowMic:1};
+  ZS.roomUnsubs.forEach(u=>{try{u()}catch(e){}});ZS.roomUnsubs=[];zoomSubStarted=false;
+  ZS.pendingSignals.clear();ZS.chatSeen.clear();ZS.msgs=[];
+  try{ZS.rtcUnsub?.()}catch(e){}ZS.rtcUnsub=null;ZS.rtcSubStarted=false;ZS.seenSignals.clear();
+  ZS.peers.forEach(c=>{try{c.pc.close()}catch(e){}});ZS.peers.clear();
+  ZS.remoteStreams.clear();
+  const ah=$("rtc-audio");if(ah)ah.innerHTML="";
+  if(ZS.joined&&db&&st.user){
+    setDoc(doc(db,"zoom_presence",st.user.uid),{uid:st.user.uid,roomId:ZS.roomId,sid:ZS.sid,active:false,cam:false,sharing:false,lastSeen:Date.now()},{merge:true}).catch(()=>{});
+    if(ZS.hand)setDoc(doc(db,"zoom_hands",st.user.uid),{uid:st.user.uid,roomId:ZS.roomId,raised:false,ts:Date.now()},{merge:true}).catch(()=>{});
+  }
+  ZS.joined=0;ZS.sigReady=0;ZS.presSig=undefined;ZS.stageSig=undefined;ZS.presChanged=0;ZS.stageDraw=0;ZS.roomId="";ZS.enteredAt=0;
+  if(ZS.rec&&ZS.rec.state!=="inactive")try{ZS.rec.stop()}catch(e){}
+  ZS.rec=null;ZS.ch=[];
+  [ZS.cam,ZS.micStream,ZS.scr,ZS.vidShareStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()));
+  ZS.cam=null;ZS.micStream=null;ZS.scr=null;ZS.vidShareStream=null;dropVidEl();
+  ZS.hand=0;ZS.mic=0;ZS.cam1=0;ZS.expanded=0;
+  ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.sharedType="";
+  ZS.pageDataUrl="";ZS.liveFrameUrl="";ZS.pdfDoc=null;ZS.pdfNumPages=1;ZS.pdfPage=1;ZS.pdfRendering=false;
   pdfPageCache.clear();pdfPrefetching.clear();
+  ZS.slides=[];ZS.slideIdx=1;ZS.textContent="";ZS.screenActive=0;
+  LIVE.strokes=[];LIVE.redoStack=[];LIVE.activeStroke=null;LIVE.laser=null;LIVE.notes=[];LIVE.boardOpen=false;LIVE.boardStrokes=[];LIVE.boardActive=null;LIVE.boardNotes=[];
+  releaseStageOverrideIfOwner();
 }
 
-function zs(t){const e=$("zst");if(e)e.textContent=t}
+function resetStageBeforeNewShare(keepScreen=false){
+  if(!keepScreen&&ZS.scr){
+    ZS.scr.getTracks().forEach(t=>t.stop());
+    ZS.scr=null;
+  }
+  ZS.screenActive=keepScreen&&ZS.scr?1:0;
+  if(!keepScreen)stopLiveFrameSync();
+  ZS.sharedType="";
+  ZS.sharedImg="";
+  ZS.pageDataUrl="";
+  ZS.liveFrameUrl="";
+  ZS.pdfDoc=null;
+  ZS.pdfNumPages=1;
+  ZS.pdfPage=1;
+  ZS.pdfRendering=false;
+  pdfPageCache.clear();pdfPrefetching.clear();
+  ZS.slides=[];
+  ZS.slideIdx=1;
+  ZS.textContent="";
+  if(ZS.vidShareStream){
+    ZS.vidShareStream.getTracks().forEach(t=>t.stop());
+    ZS.vidShareStream=null;
+  }
+  dropVidEl();
+  ZS.sharedVid="";
+  ZS.sharedUrl="";
+}
+
+function openMediaPicker(acceptStr){
+  if(!canPresent())return;
+  const inp=document.createElement("input");
+  inp.type="file";
+  inp.accept=acceptStr||"*/*";
+  inp.onchange=async e=>{
+    const f=e.target.files?.[0];
+    if(!f)return;
+    const name=(f.name||"").toLowerCase();
+    const type=(f.type||"").toLowerCase();
+
+    if(type==="application/pdf"||name.endsWith(".pdf")){
+      try{
+        toast(A("جاري فتح ملف PDF...","Opening PDF..."));
+        const pdfjsLib=await loadPdfJs();
+        const buf=await f.arrayBuffer();
+        const docPdf=await pdfjsLib.getDocument({data:buf}).promise;
+        resetStageBeforeNewShare(false);
+        ZS.sharedType="pdf";
+        ZS.pdfDoc=docPdf;
+        ZS.pdfNumPages=docPdf.numPages||1;
+        ZS.pdfPage=1;
+        ZS.audioOnly=0;
+        ZS.menu=null;
+        draw();
+        await renderPdfPageToCanvas(1,true);
+        await syncTracksToPeers();
+      }catch(err){
+        console.error(err);
+        toast("⚠️ "+A("تعذر فتح ملف PDF","Failed to open PDF"));
+      }
+      return;
+    }
+
+    if(name.endsWith(".pptx")||name.endsWith(".ppt")||type.includes("presentation")){
+      try{
+        toast(A("جاري تجهيز شرائح PowerPoint...","Loading PowerPoint slides..."));
+        const slides=await parsePptxSlides(f);
+        if(!slides.length){
+          toast("⚠️ "+A("لم يتم العثور على شرائح قابلة للعرض","No readable slides found"));
+          return;
+        }
+        resetStageBeforeNewShare(false);
+        ZS.sharedType="pptx";
+        ZS.slides=slides;
+        ZS.slideIdx=1;
+        ZS.audioOnly=0;
+        ZS.menu=null;
+        draw();
+        syncStageToCloud({sharedType:"pptx",slides:ZS.slides,slideIdx:1});
+        await syncTracksToPeers();
+      }catch(err){
+        console.error(err);
+        toast("⚠️ "+A("تعذر قراءة ملف PowerPoint","Failed to read PowerPoint file"));
+      }
+      return;
+    }
+
+    if(type.startsWith("image/")){
+      try{
+        const u=await compressToDataUrl(f,1600,1200,520000);
+        resetStageBeforeNewShare(false);
+        ZS.sharedType="image";
+        ZS.sharedImg=u;
+        ZS.audioOnly=0;
+        ZS.menu=null;
+        draw();
+        syncStageToCloud({sharedType:"image",sharedImg:u});
+        await syncTracksToPeers();
+      }catch(err){
+        toast("⚠️ "+A("تعذر مشاركة الصورة","Failed to share image"));
+      }
+      return;
+    }
+
+    if(type.startsWith("video/")){
+      resetStageBeforeNewShare(false);
+      ZS.sharedType="video";
+      const objUrl=URL.createObjectURL(f);
+      ZS.sharedVid=objUrl;
+      const v=document.createElement("video");
+      v.src=objUrl;v.controls=true;v.playsInline=true;v.autoplay=true;v.loop=true;
+      v.muted=!ZS.shareAudio;
+      v.style.cssText="width:100%;height:100%;max-height:66svh;object-fit:contain;background:#090a0d";
+      v.onloadedmetadata=()=>startVidCapture();
+      ZS.vidEl=v;
+      ZS.audioOnly=0;
+      ZS.menu=null;
+      draw();
+      v.play().then(()=>{startVidCapture();startLiveFrameSync()}).catch(()=>{});
+      syncStageToCloud({sharedType:"video"});
+      await syncTracksToPeers();
+      return;
+    }
+
+    if(type.startsWith("text/")||/\.(txt|md|csv|json|html|js|css|py|java|cpp|c|ts)$/i.test(name)){
+      try{
+        const txt=(await f.text()).slice(0,12000);
+        resetStageBeforeNewShare(false);
+        ZS.sharedType="text";
+        ZS.textContent=txt;
+        ZS.audioOnly=0;
+        ZS.menu=null;
+        draw();
+        syncStageToCloud({sharedType:"text",textContent:txt});
+        await syncTracksToPeers();
+      }catch(err){
+        toast("⚠️ "+A("تعذر قراءة الملف النصي","Failed to read text file"));
+      }
+      return;
+    }
+
+    resetStageBeforeNewShare(false);
+    ZS.sharedType="file";
+    ZS.sharedUrl=URL.createObjectURL(f);
+    ZS.audioOnly=0;
+    ZS.menu=null;
+    draw();
+    await syncTracksToPeers();
+  };
+  inp.click();
+}
 
 const ACT={
-  toggleMenu:()=>setMenuOpen(!st.menuOpen),
-  closeMenu:()=>setMenuOpen(false),
-  openUsersModal:()=>{st.usersModalOpen=true;const d=$("admin-users-modal");if(d&&!d.open)d.showModal()},
-  closeUsersModal:()=>{st.usersModalOpen=false;const d=$("admin-users-modal");if(d&&d.open)d.close()},
-  home:()=>go(st.user?"dashboard":"login"),
-  goRoute:(_,b)=>go(b.dataset.p),
-  lang:()=>{st.lang=st.lang=="ar"?"en":"ar";ls("lang",st.lang);document.documentElement.dir=st.lang=="ar"?"rtl":"ltr";document.documentElement.lang=st.lang;draw()},
-  theme:()=>applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"),
-  out:async()=>{if(!st.user)return go("login");await detachDeviceNotifications();zStop();await signOut(auth);go("login")},
-  googlein:()=>signInWithGoogleFast(),
-  adminin:async(_,b)=>{const e=$("ae")?.value.trim(),p=$("ac2")?.value;if(!e||!p)return toast(A("أدخل البريد والرمز","Enter email & password"));
-    b.disabled=true;try{await pers;const cred=await signInWithEmailAndPassword(auth,e,p);const isAdm=(cred.user?.email||"").toLowerCase()==ADMIN_EMAIL.toLowerCase();go(isAdm?"admin-secret-portal":"dashboard");toast("✅ "+A("تم الدخول","Signed in"))}catch(x){console.error(x);toast("⚠️ "+A("تعذر الدخول: ","Sign in failed: ")+(x.code||x.message))}finally{b.disabled=false}},
+ toggleMenu:()=>setMenuOpen(!st.menuOpen),
+ closeMenu:()=>setMenuOpen(false),
+ goRoute:p=>go(p),
+ openUsersModal:()=>{if(!st.adm)return;st.usersModalOpen=true;renderUsersModal()},
+ closeUsersModal:()=>{st.usersModalOpen=false;renderUsersModal()},
+ lang:()=>{st.lang=st.lang=="ar"?"en":"ar";ls("lang",st.lang);draw()},
+ theme:()=>applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"),
+ onboard:(_,el)=>openOnboarding(el),
+ home:()=>go(st.user?(st.adm?"admin-secret-portal":"dashboard"):"login"),
+ out:()=>run(async()=>{await detachDeviceNotifications();zStop();await signOut(auth);st.zok=0;go("login")},A("تم تسجيل الخروج","Signed out")),
+ googlein:()=>signInWithGoogleFast(),
+ adminin:()=>run(async()=>{await pers;await signInWithEmailAndPassword(auth,$("ae").value.trim(),$("ac2").value);go("admin-secret-portal")},A("أهلاً بالإدارة","Welcome Admin")),
+ saveP:()=>run(async()=>{
+   let photoPatch={};
+   if(st.crops.me){
+     photoPatch.photo=await renderCroppedAvatar(st.crops.me,280);
+     delete st.crops.me;
+   }
+   const nameAr=$("p_name").value.trim();
+   const nameEn=$("p_nameEn")?.value.trim()||"";
+   const phone=$("p_phone").value.trim();
+   const major=$("p_major").value.trim();
+   const uni=$("p_uni").value.trim();
+   const note=$("p_note")?.value.trim()||"";
+   await setDoc(doc(db,"students",st.user.uid),{
+     name:nameAr,
+     fullNameAr:nameAr,
+     fullNameEn:nameEn,
+     phone,
+     major,
+     uni,
+     note,
+     ...photoPatch,
+     email:st.user.email||"",
+     last:Date.now()
+   },{merge:true});
+ }),
+ delStudPhoto:()=>run(async()=>{
+   delete st.crops.me;
+   await setDoc(doc(db,"students",st.user.uid),{photo:""},{merge:true});
+ },A("تمت إزالة الصورة","Photo removed")),
+ reg:id=>run(async()=>{const i=st.items.find(x=>x.id==id);if(!i)return;
+   if(!st.me.name||!st.me.phone){toast("⚠️ "+A("أكمل الاسم والهاتف في لوحتي أولاً","Complete name & phone in Dashboard first"));return go("dashboard")}
+   await setDoc(doc(db,"regs",st.user.uid),{uid:st.user.uid,name:st.me.name,phone:st.me.phone,email:st.user.email||"",list:{[id]:{title:i.t,kind:i.kind,status:"pending",ts:Date.now()}}},{merge:true})},A("تم إرسال طلبك","Registration sent")),
+ regLecture:id=>run(async()=>{
+   const lecture=st.lecs.find(x=>x.id===id);if(!lecture)return;
+   if(!st.me.name||!st.me.phone){toast("⚠️ "+A("أكمل الاسم والهاتف في لوحتي أولاً","Complete name & phone in Dashboard first"));return go("dashboard")}
+   const key="lec_"+id;
+   await setDoc(doc(db,"regs",st.user.uid),{uid:st.user.uid,name:st.me.name,phone:st.me.phone,email:st.user.email||"",list:{[key]:{title:lecture.title,kind:"lecture",status:"pending",ts:Date.now()}}},{merge:true});
+ },A("تم إرسال طلب المحاضرة","Lecture application sent")),
+ enableNotifications:()=>enableDeviceNotifications(),
+ disableNotifications:()=>run(async()=>{await detachDeviceNotifications();draw()},A("تم إيقاف الإشعارات على هذا الجهاز","Notifications disabled on this device")),
+ readMessage:id=>{if(!st.user||!id)return;setDoc(doc(db,"notificationReads",st.user.uid,"messages",id),{readAt:Date.now()},{merge:true}).catch(()=>{})},
+ readAllMessages:async()=>{
+   if(!st.user)return;
+   const unread=st.inbox.filter(m=>!st.readMessages.has(m.id));
+   if(!unread.length)return;
+   const batch=writeBatch(db);
+   unread.forEach(m=>batch.set(doc(db,"notificationReads",st.user.uid,"messages",m.id),{readAt:Date.now()},{merge:true}));
+   await batch.commit().catch(()=>{});
+ },
+ delMessageAll:id=>run(async()=>{
+   if(!st.adm||!id)return;
+   if(!confirm(A("حذف هذه الرسالة نهائياً من صندوق الرسائل عند جميع الطلاب؟","Permanently delete this message from every student's inbox?")))return;
+   await deleteDoc(doc(db,"notifications",id));
+   st.inbox=st.inbox.filter(m=>m.id!==id);
+   knownInboxIds.delete(id);
+   updateInboxBadge();
+   draw();
+ },A("تم حذف الرسالة عند الجميع","Message deleted for everyone")),
+ acceptAll:()=>acceptFilteredRegistrations(),
+ broadcast:()=>run(async()=>{
+   if(!st.adm)return;
+   const title=$("broadcast-title")?.value.trim()||"";
+   const text=$("broadcast-text")?.value.trim()||"";
+   const rawUrl=$("broadcast-url")?.value.trim()||"";
+   if(!title&&!text)throw new Error(A("اكتب عنوان أو نص الرسالة","Enter message title or text"));
+   if(rawUrl&&!safeHttpLink(rawUrl))throw new Error(A("استخدم رابط HTTP أو HTTPS صالحًا","Use a valid HTTP or HTTPS link"));
+   await addDoc(collection(db,"notifications"),{...notificationBody(title||A("إعلان من النور","Al-Noor announcement"),text,rawUrl,"all"),type:"broadcast",route:"inbox"});
+   if($("broadcast-title"))$("broadcast-title").value="";
+   if($("broadcast-text"))$("broadcast-text").value="";
+   if($("broadcast-url"))$("broadcast-url").value="";
+ },A("تم إرسال الرسالة للجميع","Message sent to everyone")),
+ saveCoPresenters:()=>run(async()=>{
+   if(!st.adm||!st.zoom)return;
+   const parsed=parseCoPresenterNames($("co-pres-1")?.value,$("co-pres-2")?.value,$("co-pres-3")?.value);
+   if(!parsed.ok)throw new Error(parsed.error);
+   await setDoc(doc(db,"site","zoom_co_presenters"),{
+     roomId:String(st.zoom.ts),
+     names:parsed.names,
+     updatedAt:Date.now()
+   });
+   st.coPresenters=parsed.names;
+ },A("تم اعتماد مسؤولي الشاشة","Co-presenters saved")),
+ clearCoPresenters:()=>run(async()=>{
+   if(!st.adm)return;
+   await deleteDoc(doc(db,"site","zoom_co_presenters")).catch(()=>{});
+   st.coPresenters=[];
+ },A("تم مسح مسؤولي الشاشة","Co-presenters cleared")),
+ assignPresenter:()=>run(async()=>{
+   if(!st.adm||!st.zoom)return;
+   const uid=$("lecture-presenter")?.value||"";
+   if(!uid)throw new Error(A("اختر حساباً أولاً","Choose an account first"));
+   const stud=st.studs.find(s=>s.id===uid)||{};
+   await setDoc(doc(db,"lecturePresenters",uid),{
+     uid,
+     name:stud.name||stud.email||uid,
+     roomId:String(st.zoom.ts),
+     enabled:true,
+     assignedAt:Date.now()
+   });
+ },A("تم تعيين مسؤول الشرح","Presenter assigned")),
+ removePresenter:uid=>run(async()=>{
+   if(!st.adm||!uid)return;
+   await deleteDoc(doc(db,"lecturePresenters",uid));
+ },A("تم إلغاء صلاحية الشرح","Presenter role revoked")),
+ setupPush:()=>run(async()=>{
+   if(!st.adm)return;
+   const key=prompt(A("أدخل مفتاح VAPID العام (Public Key):","Enter public VAPID key:"),st.pushConfig?.publicKey||"");
+   if(key===null)return;
+   await setDoc(doc(db,"site","pushConfig"),{publicKey:key.trim(),updatedAt:Date.now()},{merge:true});
+   st.pushConfig={publicKey:key.trim()};
+ },A("تم حفظ إعدادات الإشعارات","Push settings saved")),
+ ad:i=>{adShow(+i)},mute:(_,b)=>{const v=$("atc")?.querySelector("video");if(v){v.muted=!v.muted;b.textContent=v.muted?"🔇":"🔊"}},
+ star:n=>{st.rs=+n;draw()},
+ sfb:()=>run(async()=>{if(!st.rs)throw new Error(A("اختر التقييم بالنجوم","Select stars"));await addDoc(collection(db,"reviews"),{n:st.me.name||st.user.email,s:st.rs,c:st.fc.trim(),ok:false,ts:Date.now()});st.rs=0;st.fc=""},A("تم إرسال تقييمك للمراجعة","Review sent")),
+ rev:p=>run(async()=>{const[id,v]=p.split("|");await updateDoc(doc(db,"reviews",id),{ok:v=="1"})}),
+ sab:()=>run(()=>setDoc(doc(db,"site","about"),{text:$("ab").value})),
+ cropReset:id=>{if(st.crops[id]){st.crops[id].zoom=1;st.crops[id].x=0;st.crops[id].y=0;draw()}},
+ add:(c,b)=>run(async()=>{const d=rdF(`n-${c}`,c);if(!(d.t||d.title||d.name))throw new Error(A("أدخل العنوان","Enter title"));
+   if(c=="lecs"&&d.url&&!safeHttpLink(d.url))throw new Error(A("أدخل رابط محاضرة صحيح يبدأ بـ https://","Enter a valid lecture link starting with https://"));
+   const f=$(`n-${c}-file`)?.files?.[0];if(f)Object.assign(d,await fdata(c,f));
+   const tmpl=["courses","vols","teamJoin","lecs"].includes(c)?readTemplate(`n-${c}`):null;
+   const createdRef=await addDoc(collection(db,colOf(c)),{...d,ts:Date.now()});
+   if(tmpl){
+     const tKey=c==="lecs"?"lec_"+createdRef.id:createdRef.id;
+     await setDoc(doc(db,"messageTemplates",tKey),tmpl,{merge:true});
+   }
+   delete st.crops[`n-${c}`];
+   AD_CLIP.file=null;AD_CLIP.start=0;},A("تمت الإضافة","Added"),b),
+ save:(p,b)=>run(async()=>{const[c,id]=p.split("|"),d=rdF(`e-${c}-${id}`,c);if(c=="lecs"&&d.url&&!safeHttpLink(d.url))throw new Error(A("أدخل رابط محاضرة صحيح يبدأ بـ https://","Enter a valid lecture link starting with https://"));
+   const f=$(`e-${c}-${id}-file`)?.files?.[0];if(f)Object.assign(d,await fdata(c,f));else if(c=="team"&&st.crops[id])Object.assign(d,await fdata(c,id));
+   if(["courses","vols","teamJoin","lecs"].includes(c)){
+     const tmpl=readTemplate(`e-${c}-${id}`);
+     const tKey=c==="lecs"?"lec_"+id:id;
+     await setDoc(doc(db,"messageTemplates",tKey),tmpl,{merge:true});
+   }
+   await setDoc(doc(db,colOf(c),id),d,{merge:true});delete st.crops[id];AD_CLIP.file=null;AD_CLIP.start=0},A("تم الحفظ","Saved"),b),
+ del:p=>run(async()=>{const[c,id]=p.split("|");if(!confirm(A("حذف؟","Delete?")))return;delete st.crops[id];await deleteDoc(doc(db,colOf(c),id));if(["courses","vols","teamJoin","lecs"].includes(c)){const tKey=c==="lecs"?"lec_"+id:id;await deleteDoc(doc(db,"messageTemplates",tKey)).catch(()=>{})}},A("تم الحذف","Deleted")),
+ csv:()=>{const fl=st.filt?st.all.filter(r=>r.item==st.filt):st.all;const rows=[[A("الاسم","Name"),A("الهاتف","Phone"),A("الإيميل","Email"),A("البند","Item"),A("الحالة","Status")],...fl.map(r=>[r.name||"",r.phone||"",r.email||"",r.title||"",r.status||"pending"])];
+   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="alnoor.csv";a.click()},
 
-  delStudPhoto:async(_,b)=>{
-    if(!st.user)return;
-    await run(async()=>{
-      delete st.crops["me"];
-      await setDoc(doc(db,"students",st.user.uid),{photo:""},{merge:true});
-    },A("تمت إزالة الصورة الشخصية","Profile photo removed"),b);
-    draw();
-  },
+ zstart:()=>run(async()=>{
+   const title=$("zt").value.trim()||A("محاضرة مباشرة","Live lecture");
+   const code=$("zp").value.trim();
+   if(!code)throw new Error(A("اكتب رمز الدخول","Enter join code"));
+   const c1=$("zcop1")?.value.trim()||"";
+   const c2=$("zcop2")?.value.trim()||"";
+   const coNames=Array.from(new Set([c1,c2].filter(Boolean))).slice(0,3);
+   const ts=Date.now();
+   await setDoc(doc(db,"site","zoom"),{title,hash:await sha(code),ts});
+   await setDoc(doc(db,"site","zoom_ctrl"),{allowMic:true,ts});
+   if(coNames.length){
+     await setDoc(doc(db,"site","zoom_co_presenters"),{roomId:String(ts),names:coNames,updatedAt:ts});
+     st.coPresenters=coNames;
+   }else{
+     await deleteDoc(doc(db,"site","zoom_co_presenters")).catch(()=>{});
+     st.coPresenters=[];
+   }
+   await deleteDoc(doc(db,"site","zoom_stage")).catch(()=>{});
+   await deleteDoc(doc(db,"site","zoom_stage_owner")).catch(()=>{});
+   ZS.msgs=[];
+   go("zoom-alnoor");
+ },A("بدأت المحاضرة","Lecture started")),
+ zend:()=>run(async()=>{
+   zStop();
+   await deleteDoc(doc(db,"site","zoom"));
+   await deleteDoc(doc(db,"site","zoom_stage")).catch(()=>{});
+   await deleteDoc(doc(db,"site","zoom_stage_owner")).catch(()=>{});
+   await deleteDoc(doc(db,"site","zoom_co_presenters")).catch(()=>{});
+   st.coPresenters=[];
+ },A("انتهت المحاضرة","Lecture ended")),
+ zopen:()=>go("zoom-alnoor"),
+ zjoin:async()=>{if(!st.zoom)return;if(await sha($("zc").value.trim())==st.zoom.hash){st.zok=st.zoom.ts;draw()}else toast("⚠️ "+A("الرمز غير صحيح","Wrong code"))},
+ zleave:()=>{zStop();go(st.adm?"admin-secret-portal":"dashboard")},
+ zcopy:()=>{navigator.clipboard?.writeText(location.href);toast("🔗 "+A("تم النسخ","Copied"))},
+ zexpand:()=>{ZS.expanded=ZS.expanded?0:1;ZS.menu=null;draw()},
+ zmenu:m=>{ZS.menu=(ZS.menu===m)?null:m;draw()},
+ zside:s=>{ZS.side=(ZS.side===s||!s)?null:s;ZS.menu=null;draw()},
+ zscrollchat:()=>scrollChatToBottom(true),
+ zviewmode:mode=>{
+   ZS.audioOnly=(mode==="audio")?1:0;
+   if(ZS.audioOnly&&ZS.cam){ZS.cam.getTracks().forEach(t=>t.stop());ZS.cam=null;ZS.cam1=0}
+   syncTracksToPeers();
+   ZS.menu=null;draw();
+ },
+ ztoggleopt:opt=>{
+   ZS[opt]=ZS[opt]?0:1;
+   if(opt==="shareAudio"&&ZS.vidEl)ZS.vidEl.muted=!ZS.shareAudio;
+   if(opt==="shareAudio")syncTracksToPeers();
+   ZS.menu=null;draw();
+ },
+ zreport:()=>{ZS.menu=null;toast("⚠️ "+A("تم إرسال البلاغ","Report sent"))},
+ zpickmedia:acc=>{ZS.menu=null;openMediaPicker(acc)},
+ zpdfprev:()=>{if(canPresent()&&ZS.pdfPage>1)renderPdfPageToCanvas(ZS.pdfPage-1,true)},
+ zpdfnext:()=>{if(canPresent()&&ZS.pdfPage<ZS.pdfNumPages)renderPdfPageToCanvas(ZS.pdfPage+1,true)},
+ zslideprev:()=>{
+   if(!canPresent()||ZS.slideIdx<=1)return;
+   ZS.slideIdx--;
+   draw();
+   syncStageToCloud({sharedType:"pptx",slides:ZS.slides,slideIdx:ZS.slideIdx});
+ },
+ zslidenext:()=>{
+   if(!canPresent()||ZS.slideIdx>=ZS.slides.length)return;
+   ZS.slideIdx++;
+   draw();
+   syncStageToCloud({sharedType:"pptx",slides:ZS.slides,slideIdx:ZS.slideIdx});
+ },
+ zclearshare:()=>{
+   if(!canPresent())return;
+   resetStageBeforeNewShare(false);
+   releaseStageOverrideIfOwner();
+   ZS.menu=null;
+   draw();
+   syncStageToCloud({sharedType:"",sharedImg:"",pageDataUrl:"",liveFrameUrl:"",sharedVid:"",sharedUrl:"",slides:[],textContent:"",screenActive:false});
+   syncTracksToPeers();
+ },
+ zhand:async()=>{
+   ZS.menu=null;
+   await setRaisedHand(!ZS.hand);
+   draw();
+ },
+ zlowerhand:async uid=>{
+   if(!st.adm||!db||!st.zoom||!uid)return;
+   try{
+     await setDoc(doc(db,"zoom_hands",uid),{uid,roomId:String(st.zoom.ts),raised:false,ts:Date.now()},{merge:true});
+   }catch(e){console.error(e)}
+ },
+ zmuteall:async()=>{
+   if(!st.adm||!db)return;
+   try{
+     await setDoc(doc(db,"site","zoom_ctrl"),{allowMic:false,ts:Date.now()},{merge:true});
+     toast("🔇");
+   }catch(e){console.error(e)}
+ },
+ zunmuteall:async()=>{
+   if(!st.adm||!db)return;
+   try{
+     await setDoc(doc(db,"site","zoom_ctrl"),{allowMic:true,ts:Date.now()},{merge:true});
+     toast("🎙");
+   }catch(e){console.error(e)}
+ },
+ zsendreact:async emoji=>{
+   ZS.menu=null;
+   if(!db||!st.user||!st.zoom)return;
+   try{
+     await addDoc(collection(db,"zoom_reactions"),{
+       roomId:String(st.zoom.ts),
+       uid:st.user.uid,
+       name:displayName(),
+       emoji,
+       ts:Date.now()
+     });
+   }catch(e){console.error(e)}
+ },
+ zsendmsg:async()=>{
+   const inp=$("z-chat-in");
+   if(!inp)return;
+   const text=inp.value.trim();
+   if(!text)return;
+   inp.value="";
+   try{
+     await sendEphemeralChat(text);
+     scrollChatToBottom(true);
+   }catch(e){
+     inp.value=text;
+     toast("⚠️ "+e.message);
+   }
+ },
+ zpurgechat:async()=>{
+   if(!st.adm||!db)return;
+   try{
+     const snapshot=await getDocs(query(collection(db,"zoom_chat"),limit(500)));
+     if(snapshot.empty)return toast(A("لا يوجد أرشيف شات قديم","No legacy chat archive"));
+     const batch=writeBatch(db);
+     snapshot.docs.forEach(d=>batch.delete(d.ref));
+     await batch.commit();
+     toast("✅ "+A("تم حذف أرشيف الشات القديم","Legacy chat archive deleted"));
+   }catch(e){toast("⚠️ "+e.message)}
+ },
+ zquickmic:async()=>{
+   if(!canPresent()&&!ZS.roomCtrl.allowMic){toast("🔇");return}
+   if(ZS.mic&&ZS.micStream){
+     zs("🎙 "+A("المايك يعمل","Mic working"));
+     return;
+   }
+   try{
+     if(!ZS.micStream)await startMicStream();
+     else{ZS.micStream.getAudioTracks().forEach(t=>t.enabled=true);ZS.mic=1;startAudioMeter(ZS.micStream);await syncTracksToPeers()}
+     draw();
+     zs("🎙 "+A("المايك يعمل","Mic working"));
+   }catch(e){
+     toast("⚠️ "+mediaErrorMsg(e,"mic"));
+   }
+ },
+ zquickcam:async()=>{
+   if(ZS.cam1&&ZS.cam){
+     zs("📹 "+A("الكاميرا تعمل","Camera working"));
+     return;
+   }
+   try{
+     ZS.audioOnly=0;
+     if(!ZS.cam)await startCamStream();
+     else{ZS.cam.getVideoTracks().forEach(t=>t.enabled=true);ZS.cam1=1;await syncTracksToPeers()}
+     draw();
+     zs("📹 "+A("الكاميرا تعمل","Camera working"));
+   }catch(e){
+     toast("⚠️ "+mediaErrorMsg(e,"cam"));
+   }
+ },
+ zt:async k=>{
+   if(k==="speaker"){
+     ZS.speaker=ZS.speaker?0:1;
+     syncAudioElements();
+     draw();
+     return;
+   }
+   if(k==="mic"){
+     if(!ZS.mic){
+       if(!canPresent()&&!ZS.roomCtrl.allowMic){toast("🔇");return}
+       try{
+         if(!ZS.micStream)await startMicStream();
+         else{ZS.micStream.getAudioTracks().forEach(t=>t.enabled=true);ZS.mic=1;startAudioMeter(ZS.micStream);await syncTracksToPeers()}
+       }catch(e){toast("⚠️ "+mediaErrorMsg(e,"mic"));return}
+     }else{
+       ZS.mic=0;
+       ZS.micStream?.getAudioTracks().forEach(t=>t.enabled=false);
+       await syncTracksToPeers();
+     }
+     draw();
+     return;
+   }
+   if(k==="cam"){
+     if(!ZS.cam1){
+       try{
+         ZS.audioOnly=0;
+         if(!ZS.cam)await startCamStream();
+         else{ZS.cam.getVideoTracks().forEach(t=>t.enabled=true);ZS.cam1=1;await syncTracksToPeers()}
+       }catch(e){toast("⚠️ "+mediaErrorMsg(e,"cam"));return}
+     }else{
+       ZS.cam1=0;
+       ZS.cam?.getTracks().forEach(t=>t.stop());
+       ZS.cam=null;
+       await syncTracksToPeers();
+     }
+     draw();
+   }
+ },
+ zscr:async()=>{
+   if(!canPresent())return;
+   ZS.menu=null;
+   if(ZS.scr){
+     ZS.scr.getTracks().forEach(t=>t.stop());
+     ZS.scr=null;
+     ZS.screenActive=0;
+     stopLiveFrameSync();
+     releaseStageOverrideIfOwner();
+     draw();
+     syncStageToCloud({screenActive:false,liveFrameUrl:""});
+     await syncTracksToPeers();
+     return;
+   }
+   if(!navigator.mediaDevices?.getDisplayMedia){
+     toast("⚠️ "+A("متصفح هذا الهاتف لا يدعم مشاركة شاشة النظام كاملة؛ افتح من Chrome على Android أو من كمبيوتر، أو شارك ملف/صورة.","This mobile browser does not support full system screen sharing; use Chrome on Android or desktop, or share a file/photo."));
+     return;
+   }
+   try{
+     const s=await navigator.mediaDevices.getDisplayMedia({
+       video:{displaySurface:"monitor",frameRate:{ideal:24,max:30}},
+       audio:!!ZS.shareAudio,
+       monitorTypeSurfaces:"include",
+       surfaceSwitching:"include",
+       systemAudio:"include"
+     });
+     resetStageBeforeNewShare(true);
+     ZS.scr=s;
+     ZS.screenActive=1;
+     ZS.audioOnly=0;
+     const vTrack=s.getVideoTracks()[0];
+     if(vTrack){
+       vTrack.contentHint="detail";
+       vTrack.onended=()=>{
+         ZS.scr=null;ZS.screenActive=0;stopLiveFrameSync();releaseStageOverrideIfOwner();draw();
+         syncStageToCloud({screenActive:false,liveFrameUrl:""});
+         syncTracksToPeers();
+       };
+     }
+     draw();
+     startLiveFrameSync();
+     syncStageToCloud({screenActive:true});
+     await syncTracksToPeers();
+   }catch(e){
+     if(e?.name!=="NotAllowedError")toast("⚠️ "+A("تعذرت مشاركة الشاشة","Screen share failed"));
+   }
+ },
 
-  saveP:(_,b)=>{
-    const saveAction=async()=>{
-      let photoUrl=st.me.photo||"";
-      if(st.crops["me"]){
-        photoUrl=await renderCroppedAvatar(st.crops["me"]);
-        delete st.crops["me"];
-      }
-      await setDoc(doc(db,"students",st.user.uid),{
-        email:st.user.email||"",
-        name:$("p_name").value.trim(),
-        nameEn:$("p_nameEn").value.trim(),
-        phone:$("p_phone").value.trim(),
-        major:$("p_major").value.trim(),
-        uni:$("p_uni").value.trim(),
-        note:$("p_note").value.trim(),
-        photo:photoUrl,
-        last:Date.now()
-      },{merge:true});
-    };
-    run(saveAction,A("تم حفظ بياناتك","Profile saved"),b).then(()=>draw());
-  },
-
-  reg:async(_,b)=>{const i=st.items.find(x=>x.id==b.dataset.p);if(!i)return;
-    if(!st.me.name||!st.me.phone){go("dashboard");return toast(A("أكمل اسمك ورقم هاتفك أولاً","Complete your name & phone first"))}
-    await run(()=>setDoc(doc(db,"regs",st.user.uid),{name:st.me.name,phone:st.me.phone,email:st.user.email||"",list:{[i.id]:{title:i.t,kind:i.kind,status:"pending",ts:Date.now()}}},{merge:true}),A("تم إرسال طلبك","Applied"),b)},
-
-  ad:(_,b)=>adShow(+b.dataset.p),
-  mute:(_,b)=>{const v=$("atc")?.querySelector("video");if(!v)return;v.muted=!v.muted;b.textContent=v.muted?"🔇":"🔊"},
-  star:(_,b)=>{st.rs=+b.dataset.p;draw()},
-  sfb:async(_,b)=>{st.fc=$("fc").value.trim();if(!st.rs||!st.fc)return toast(A("اختر التقييم واكتب تعليقك","Choose rating & comment"));
-    await run(()=>addDoc(collection(db,"reviews"),{uid:st.user.uid,n:st.me.name||st.user.email||"",s:st.rs,c:st.fc,ok:false,ts:Date.now()}),A("تم الإرسال للمراجعة","Submitted for review"),b);st.rs=0;st.fc="";draw()},
-
-  add:async(_,b)=>{const c=b.dataset.p,d=rdF("n-"+c,c);
-    if(c=="ads"&&!d.title&&!d.desc)return toast(A("اكتب عنواناً أو شرحاً","Write title or description"));
-    if(c!="ads"&&c!="lecs"&&!d.t)return toast(A("أدخل العنوان","Enter title"));
-    if(c=="lecs"&&!d.title)return toast(A("أدخل العنوان","Enter title"));
-    if(c=="lecs"&&d.url&&!/^https:\/\//.test(d.url))return toast(A("الرابط يجب أن يبدأ بـ https://","Link must start with https://"));
-    const f=$(`n-${c}-file`)?.files?.[0];
-    if(c=="ads"&&!f&&!d.title&&!d.desc)return toast(A("أضف صورة أو فيديو أو نصاً","Add media or text"));
-    await run(async()=>{
-      const itemId=c=="lecs"?"lec_"+crypto.randomUUID():crypto.randomUUID();
-      if(["courses","vols","teamJoin","lecs"].includes(c))await setDoc(doc(db,"messageTemplates",itemId),readTemplate("n-"+c));
-      await setDoc(doc(db,colOf(c),itemId),{...d,...(f?await fdata(c,f):{}),ts:Date.now()});
-      AD_CLIP.file=null;if(AD_CLIP.url)URL.revokeObjectURL(AD_CLIP.url);AD_CLIP.url="";
-    },A("تمت الإضافة","Added"),b);draw()},
-
-  save:async(_,b)=>{const[c,id]=b.dataset.p.split("|"),d=rdF(`e-${c}-${id}`,c);
-    if(c=="lecs"&&d.url&&!/^https:\/\//.test(d.url))return toast(A("الرابط يجب أن يبدأ بـ https://","Link must start with https://"));
-    const f=$(`e-${c}-${id}-file`)?.files?.[0];
-    await run(async()=>{
-      const key=c=="lecs"?"lec_"+id:id;
-      if(["courses","vols","teamJoin","lecs"].includes(c))await setDoc(doc(db,"messageTemplates",key),readTemplate(`e-${c}-${id}`));
-      const mediaData=f?await fdata(c,f):(c=="team"&&st.crops[id]?{photo:await renderCroppedAvatar(st.crops[id])}:{});
-      if(c=="team"&&st.crops[id])delete st.crops[id];
-      await setDoc(doc(db,colOf(c),id),{...d,...mediaData},{merge:true});
-    },A("تم الحفظ","Saved"),b);draw()},
-
-  cropReset:(_,b)=>{const id=b.dataset.p;if(!st.crops[id])return;st.crops[id]={...st.crops[id],zoom:1,x:0,y:0};syncCropPreview(id);const box=b.closest(".crop-box");if(box)box.querySelectorAll('input[type="range"]').forEach(sl=>{sl.value=sl.dataset.cropSlider.endsWith("|zoom")?"1":"0"})},
-  del:async(_,b)=>{const[c,id]=b.dataset.p.split("|");if(!confirm(A("تأكيد الحذف؟","Delete?")))return;await run(()=>deleteDoc(doc(db,colOf(c),id)),A("تم الحذف","Deleted"),b)},
-  saveAb:(_,b)=>run(()=>setDoc(doc(db,"site","about"),{text:$("ab").value},{merge:true}),A("تم الحفظ","Saved"),b),
-  ap:(_,b)=>run(()=>updateDoc(doc(db,"reviews",b.dataset.p),{ok:true}),A("تمت الموافقة","Approved"),b),
-  delrev:async(_,b)=>{if(!confirm(A("حذف التقييم؟","Delete review?")))return;await run(()=>deleteDoc(doc(db,"reviews",b.dataset.p)),A("تم الحذف","Deleted"),b)},
-  st:async(_,b)=>{const[u,i,s]=b.dataset.p.split("|");await run(()=>changeRegistrationStatus(u,i,s),A("تم التحديث","Updated"),b)},
-  acceptAll:()=>acceptFilteredRegistrations(),
-  broadcast:async(_,b)=>{const title=$("broadcast-title")?.value.trim(),text=$("broadcast-text")?.value.trim(),url=$("broadcast-url")?.value.trim();if(!title&&!text)return toast(A("اكتب عنوانًا أو رسالة","Write a title or message"));if(url&&!safeHttpLink(url))return toast(A("الرابط يجب أن يبدأ بـ http:// أو https://","Link must start with http:// or https://"));await run(()=>addDoc(collection(db,"notifications"),{...notificationBody(title||A("رسالة من النور","Al-Noor message"),text,url,"all",""),type:"announcement",route:"inbox"}),A("تم الإرسال للجميع","Sent to everyone"),b);$("broadcast-title").value="";$("broadcast-text").value="";$("broadcast-url").value=""},
-  delMessageAll:async(_,b)=>{
-    const msgId=b?.dataset?.p;
-    if(!msgId||!st.adm)return;
-    if(!confirm(A("حذف هذه الرسالة نهائيًا عند الجميع؟","Delete this message for everyone permanently?")))return;
-    await run(()=>deleteDoc(doc(db,"notifications",msgId)),A("تم حذف الرسالة عند الجميع","Deleted for everyone"),b);
-    draw();
-  },
-  readMessage:(_,b)=>run(()=>setDoc(doc(db,"notificationReads",st.user.uid,"messages",b.dataset.p),{readAt:Date.now()}),A("تمت القراءة","Marked read"),b),
-  readAllMessages:async(_,b)=>{const unread=st.inbox.filter(n=>!st.readMessages.has(n.id));if(!unread.length)return;await run(async()=>{const batch=writeBatch(db);unread.forEach(n=>batch.set(doc(db,"notificationReads",st.user.uid,"messages",n.id),{readAt:Date.now()}));await batch.commit()},A("تم تعليم الكل كمقروء","Marked all as read"),b)},
-  enableNotifications:()=>enableDeviceNotifications(),
-  disableNotifications:async(_,b)=>{await run(detachDeviceNotifications,A("تم إيقاف الإشعارات على هذا الجهاز","Disabled notifications on this device"),b);draw()},
-  setupPush:(_,b)=>run(()=>setDoc(doc(db,"site","pushConfig"),{enabled:true,updatedAt:Date.now()},{merge:true}),A("تم تحديث إعدادات الإشعارات","Updated push settings"),b),
-  regLecture:async(_,b)=>{const lec=st.lecs.find(x=>x.id===b.dataset.p);if(!lec)return;if(!st.me.name||!st.me.phone){go("dashboard");return toast(A("أكمل اسمك ورقم هاتفك أولًا","Complete your name & phone first"))}await run(()=>setDoc(doc(db,"regs",st.user.uid),{name:st.me.name,phone:st.me.phone,email:st.user.email||"",list:{["lec_"+lec.id]:{title:lec.title,kind:"lecture",status:"pending",ts:Date.now()}}},{merge:true}),A("تم إرسال طلب المحاضرة","Lecture application sent"),b)},
-  saveCoPresenters:async(_,b)=>{
-    if(!st.adm||!st.zoom)return;
-    const n1=$("co-pres-1")?.value||"",n2=$("co-pres-2")?.value||"",n3=$("co-pres-3")?.value||"";
-    const res=parseCoPresenterNames(n1,n2,n3);
-    if(!res.ok)return toast("⚠️ "+res.error);
-    st.coPresenters=res.names;
-    await run(()=>setDoc(doc(db,"site","zoom_co_presenters"),{roomId:String(st.zoom.ts),names:res.names,updatedAt:Date.now()}),A("تم اعتماد مسؤولي الشاشة","Co-presenters saved"),b);
-    draw();
-  },
-  clearCoPresenters:async(_,b)=>{
-    if(!st.adm||!st.zoom)return;
-    st.coPresenters=[];
-    await run(()=>setDoc(doc(db,"site","zoom_co_presenters"),{roomId:String(st.zoom.ts),names:[],updatedAt:Date.now()}),A("تم مسح قائمة مسؤولي الشاشة","Co-presenters cleared"),b);
-    draw();
-  },
-  assignPresenter:async(_,b)=>{const uid=$("lecture-presenter")?.value;if(!uid||!st.zoom)return;const student=st.studs.find(s=>s.id===uid);await run(()=>setDoc(doc(db,"lecturePresenters",uid),{uid,name:student?.name||student?.email||uid,roomId:String(st.zoom.ts),enabled:true,updatedAt:Date.now()}),A("تم تعيين مسؤول الشرح","Presenter assigned"),b)},
-  removePresenter:async(_,b)=>run(()=>deleteDoc(doc(db,"lecturePresenters",b.dataset.p)),A("تم إلغاء صلاحية الشرح","Presenter role revoked"),b),
-  onboard:()=>{st.menuOpen=false;openOnboarding($("onboard-help"))},
-
-  zstart:async(_,b)=>{const t=$("zt").value.trim()||A("جلسة مباشرة","Live session"),pass=Math.random().toString(36).slice(2,7).toUpperCase(),ts=Date.now();
-    await run(()=>setDoc(doc(db,"site","zoom"),{title:t,pass,ts,live:true}),A("بدأ البث","Started"),b);
-    await setDoc(doc(db,"site","zoom_stage"),{roomId:String(ts),sharedType:"",sharedImg:"",pageDataUrl:"",liveFrameUrl:"",sharedVid:"",sharedUrl:"",slides:[],slideIdx:1,textContent:"",screenActive:0,ts}).catch(()=>{});
-    await setDoc(doc(db,"site","zoom_stage_owner"),{roomId:String(ts),uid:"",name:"",isAdmin:false,active:false,ts}).catch(()=>{});
-    st.zok=ts;ZS.speaker=1;ZS.audioOnly=0;ZS.expanded=0;joinRoom();startZoomRealtimeSubs();draw()},
-  zjoin:async(_,b)=>{
-    if(!st.zoom)return toast(A("لا توجد جلسة نشطة","No active room"));
-    if(st.zoom.pass){
-      const p=$("zpass")?.value.trim();
-      if(!p||p.toUpperCase()!=String(st.zoom.pass).toUpperCase())return toast(A("رمز الغرفة غير صحيح","Wrong passcode"));
-    }
-    if(b)b.disabled=true;
-    try{
-      st.zok=st.zoom.ts;
-      ZS.speaker=1;ZS.audioOnly=0;ZS.expanded=0;
-      joinRoom();
-      startZoomRealtimeSubs();
-      draw();
-    }finally{
-      if(b)b.disabled=false;
-    }
-  },
-  zquickmic:async(_,b)=>{
-    if(!inRoom())return toast(A("ادخل الغرفة أولًا","Join the room first"));
-    if(!canPresent()&&!ZS.roomCtrl.allowMic)return toast("🔇 "+A("المايك مغلق من الإدارة حاليًا","Mic is muted by host"));
-    if(b)b.disabled=true;
-    try{
-      if(!ZS.micStream||!ZS.micStream.active||!ZS.micStream.getAudioTracks().some(t=>t.readyState==="live")){
-        const audioOpts=deviceChoice.mic
-          ?{deviceId:{exact:deviceChoice.mic},echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000}
-          :{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000};
-        ZS.micStream=await navigator.mediaDevices.getUserMedia({audio:audioOpts,video:false});
-      }
-      ZS.mic=1;
-      ZS.micStream.getAudioTracks().forEach(t=>{t.enabled=true;t.contentHint="speech"});
-      startAudioMeter(ZS.micStream);
-      await syncTracksToPeers();
-      toast("🎙 "+A("تم فتح المايك","Mic on"));
-      draw();
-    }catch(e){
-      ZS.mic=0;
-      toast("⚠️ "+mediaErrorMsg(e,"mic"));
-      draw();
-    }finally{
-      if(b)b.disabled=false;
-    }
-  },
-  zquickcam:async(_,b)=>{
-    if(!inRoom())return toast(A("ادخل الغرفة أولًا","Join the room first"));
-    if(b)b.disabled=true;
-    try{
-      if(!ZS.cam||!ZS.cam.active||!ZS.cam.getVideoTracks().some(t=>t.readyState==="live")){
-        const [w,h]=ZQ[ZS.batterySaver?"480":"720"];
-        const vidOpts=deviceChoice.cam
-          ?{deviceId:{exact:deviceChoice.cam},width:{ideal:w},height:{ideal:h},frameRate:{ideal:24}}
-          :{width:{ideal:w},height:{ideal:h},frameRate:{ideal:24}};
-        ZS.cam=await navigator.mediaDevices.getUserMedia({video:vidOpts,audio:false});
-      }
-      ZS.cam1=1;ZS.audioOnly=0;
-      ZS.cam.getVideoTracks().forEach(t=>t.enabled=true);
-      await syncTracksToPeers();
-      toast("📹 "+A("تم فتح الكاميرا","Camera on"));
-      draw();
-    }catch(e){
-      ZS.cam1=0;
-      toast("⚠️ "+mediaErrorMsg(e,"cam"));
-      draw();
-    }finally{
-      if(b)b.disabled=false;
-    }
-  },
-  zt:async(_,b)=>{
-    const k=b.dataset.p;
-    if(!inRoom())return toast(A("ادخل الغرفة أولًا","Join the room first"));
-    if(k=="mic"){
-      if(ZS.mic){
-        ZS.mic=0;
-        ZS.micStream?.getAudioTracks().forEach(t=>t.enabled=false);
-        stopAudioMeter();
-        await syncTracksToPeers();
-        toast("🎙̸ "+A("تم إغلاق المايك","Mic off"));
-        draw();
-      }else{
-        await ACT.zquickmic(_,b);
-      }
-      return;
-    }
-    if(k=="cam"){
-      if(ZS.cam1){
-        ZS.cam1=0;
-        ZS.cam?.getTracks().forEach(t=>t.enabled=false);
-        await syncTracksToPeers();
-        toast("📹̸ "+A("تم إغلاق الكاميرا","Camera off"));
-        draw();
-      }else{
-        await ACT.zquickcam(_,b);
-      }
-      return;
-    }
-  },
-  zexpand:()=>{ZS.expanded=!ZS.expanded;ZS.menu=null;draw()},
-  zmenu:(_,b)=>{const m=b.dataset.p;ZS.menu=ZS.menu===m?null:m;draw()},
-  zside:(_,b)=>{const s=b.dataset.p;ZS.side=ZS.side===s?null:s;draw()},
-  zscrollchat:()=>scrollChatToBottom(true),
-  zviewmode:(_,b)=>{
-    const mode=b.dataset.p;
-    ZS.audioOnly=mode==="audio"?1:0;
-    ZS.menu=null;
-    if(ZS.audioOnly&&ZS.cam1){ZS.cam1=0;ZS.cam?.getTracks().forEach(t=>t.enabled=false)}
-    syncTracksToPeers();
-    draw();
-  },
-  ztoggleopt:async(_,b)=>{
-    const opt=b.dataset.p;
-    if(opt==="batterySaver"){ZS.batterySaver=!ZS.batterySaver;if(ZS.cam1){ZS.cam?.getTracks().forEach(t=>t.stop());ZS.cam=null;ZS.cam1=0;await ACT.zquickcam()}}
-    else if(opt==="captions"){ZS.captions=!ZS.captions}
-    else if(opt==="shareAudio"){ZS.shareAudio=!ZS.shareAudio;await syncTracksToPeers()}
-    draw();
-  },
-  zreport:()=>toast("⚠ "+A("تم إرسال بلاغ للمراجعة","Report submitted")),
-  zhand:async()=>{
-    if(!st.user||!ZS.roomId)return;
-    ZS.hand=!ZS.hand;
-    setDoc(doc(db,"zoom_hands",st.user.uid),{roomId:ZS.roomId,uid:st.user.uid,name:displayName(),raised:!!ZS.hand,ts:Date.now()},{merge:true}).catch(()=>{});
-    ZS.menu=null;
-    draw();
-  },
-  zlowerhand:(_,b)=>{
-    if(!st.adm||!b.dataset.p)return;
-    deleteDoc(doc(db,"zoom_hands",b.dataset.p)).catch(()=>{});
-  },
-  zsendreact:(_,b)=>{
-    const em=b.dataset.p;if(!em||!st.user||!ZS.roomId)return;
-    ZS.menu=null;
-    const item={id:crypto.randomUUID(),roomId:ZS.roomId,emoji:em,who:displayName(),ts:Date.now()};
-    ZS.reactions=[...ZS.reactions.slice(-7),item];
-    addDoc(collection(db,"zoom_reactions"),item).catch(()=>{});
-    draw();
-  },
-  zsendmsg:async()=>{
-    const inp=$("z-chat-in");if(!inp)return;
-    const txt=inp.value.trim();if(!txt)return;
-    try{await sendEphemeralChat(txt);inp.value="";scrollChatToBottom(true)}
-    catch(e){toast("⚠️ "+(e.message||A("تعذر إرسال الرسالة","Could not send message")))}
-  },
-  zmuteall:()=>{if(!st.adm)return;ZS.roomCtrl.allowMic=0;setDoc(doc(db,"site","zoom_ctrl"),{allowMic:false,updatedAt:Date.now()},{merge:true}).catch(()=>{});toast("🔇 "+A("تم كتم صوت المشاركين","Participants muted"));draw()},
-  zunmuteall:()=>{if(!st.adm)return;ZS.roomCtrl.allowMic=1;setDoc(doc(db,"site","zoom_ctrl"),{allowMic:true,updatedAt:Date.now()},{merge:true}).catch(()=>{});toast("🎙 "+A("تم السماح للجميع بالحديث","Participants allowed to unmute"));draw()},
-
-  zscr:async(_,b)=>{
-    if(!canPresent())return toast(A("مشاركة الشاشة متاحة للإدارة والمسؤولين فقط","Screen sharing is for host and presenters"));
-    if(ZS.scr){
-      ZS.scr.getTracks().forEach(t=>t.stop());ZS.scr=null;ZS.screenActive=0;stopLiveFrameSync();releaseStageOverrideIfOwner();
-      await syncTracksToPeers();syncStageToCloud({screenActive:0});draw();return;
-    }
-    if(!navigator.mediaDevices?.getDisplayMedia)return toast(A("المتصفح لا يدعم مشاركة الشاشة","Screen share not supported"));
-    if(b)b.disabled=true;
-    try{
-      ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.sharedType="";ZS.pageDataUrl="";ZS.liveFrameUrl="";ZS.pdfDoc=null;ZS.slides=[];ZS.textContent="";
-      dropVidEl();ZS.vidShareStream=null;
-      const stream=await navigator.mediaDevices.getDisplayMedia({
-        video:{frameRate:{ideal:24,max:30},width:{ideal:1920},height:{ideal:1080}},
-        audio:!!ZS.shareAudio,
-        surfaceSwitching:"include",
-        selfBrowserSurface:"include",
-        monitorTypeSurfaces:"include"
-      });
-      ZS.scr=stream;ZS.screenActive=1;ZS.audioOnly=0;ZS.menu=null;
-      const vt=stream.getVideoTracks()[0];
-      if(vt)vt.contentHint="detail";
-      stream.getVideoTracks().forEach(t=>{
-        t.onended=()=>{
-          ZS.scr=null;ZS.screenActive=0;stopLiveFrameSync();releaseStageOverrideIfOwner();
-          syncTracksToPeers();syncStageToCloud({screenActive:0});draw();
-        };
-      });
-      claimStageOverride();
-      await syncTracksToPeers();
-      startLiveFrameSync();
-      syncStageToCloud({screenActive:1});
-      toast("🖥 "+A("تمت مشاركة الشاشة","Screen shared"));
-      draw();
-    }catch(e){
-      toast("⚠️ "+A("تعذر مشاركة الشاشة: ","Screen share failed: ")+(e.message||""));
-    }finally{
-      if(b)b.disabled=false;
-    }
-  },
-  zpickmedia:(_,b)=>{
-    if(!canPresent())return toast(A("المشاركة متاحة للإدارة والمسؤولين فقط","Sharing is for host and presenters"));
-    const accept=b.dataset.p||"*/*";
-    const fi=document.createElement("input");fi.type="file";fi.accept=accept;
-    fi.onchange=async()=>{
-      const f=fi.files?.[0];if(!f)return;
-      ZS.menu=null;
-      ZS.audioOnly=0;
-      const lowerName=(f.name||"").toLowerCase();
-      if(f.type==="application/pdf"||lowerName.endsWith(".pdf")){
-        try{
-          pdfPageCache.clear();pdfPrefetching.clear();
-          const pdfjs=await loadPdfJs();
-          const bytes=new Uint8Array(await f.arrayBuffer());
-          const pdf=await pdfjs.getDocument({data:bytes}).promise;
-          ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.slides=[];ZS.textContent="";ZS.screenActive=0;
-          ZS.pdfDoc=pdf;ZS.pdfNumPages=pdf.numPages||1;ZS.pdfPage=1;ZS.sharedType="pdf";
-          claimStageOverride();
-          draw();
-          await renderPdfPageToCanvas(1,true);
-          toast("📕 "+A("تم فتح ملف PDF","PDF loaded"));
-        }catch(e){console.error(e);toast("⚠️ "+A("تعذر قراءة ملف PDF","Failed to open PDF"))}
-        return;
-      }
-      if(lowerName.endsWith(".pptx")||lowerName.endsWith(".ppt")||/presentationml|powerpoint/.test(f.type)){
-        try{
-          const slides=await parsePptxSlides(f);
-          ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.pdfDoc=null;ZS.pageDataUrl="";ZS.textContent="";ZS.screenActive=0;
-          ZS.slides=slides.length?slides:[{index:1,text:f.name}];
-          ZS.slideIdx=1;ZS.sharedType="slides";
-          claimStageOverride();
-          syncStageToCloud({sharedType:"slides",slides:ZS.slides,slideIdx:1});
-          toast("📊 "+A("تم تحميل العرض التقديمي","Presentation loaded"));
-          draw();
-        }catch(e){console.error(e);toast("⚠️ "+A("تعذر قراءة ملف العرض التقديمي","Failed to read presentation"))}
-        return;
-      }
-      if(/^text\/|markdown|csv|json/.test(f.type)||/\.(txt|md|csv|json)$/i.test(lowerName)){
-        const txt=(await f.text()).slice(0,12000);
-        ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.pdfDoc=null;ZS.pageDataUrl="";ZS.slides=[];ZS.screenActive=0;
-        ZS.textContent=txt;ZS.sharedType="text";
-        claimStageOverride();
-        syncStageToCloud({sharedType:"text",textContent:txt});
-        toast("📄 "+A("تم مشاركة الملف النصي","Text file shared"));
-        draw();
-        return;
-      }
-      if(/^image\//.test(f.type)){
-        const u=await compressToDataUrl(f,1600,1200,620000);
-        ZS.sharedVid="";ZS.sharedUrl="";ZS.pdfDoc=null;ZS.pageDataUrl="";ZS.slides=[];ZS.textContent="";ZS.screenActive=0;
-        ZS.sharedImg=u;ZS.sharedType="image";
-        claimStageOverride();
-        syncStageToCloud({sharedType:"image",sharedImg:u});
-        toast("🖼 "+A("تم مشاركة الصورة","Photo shared"));
-        draw();
-        return;
-      }
-      if(/^video\//.test(f.type)){
-        dropVidEl();
-        const blobUrl=URL.createObjectURL(f);
-        const v=document.createElement("video");
-        v.id="z-shared-vid";v.src=blobUrl;v.controls=true;v.autoplay=true;v.playsInline=true;
-        v.style.cssText="width:100%;height:100%;max-height:78svh;object-fit:contain;background:#090a0d";
-        ZS.vidEl=v;ZS.sharedVid=blobUrl;ZS.sharedUrl="";ZS.sharedImg="";ZS.pdfDoc=null;ZS.pageDataUrl="";ZS.slides=[];ZS.textContent="";ZS.screenActive=0;ZS.sharedType="video";
-        claimStageOverride();
-        draw();
-        v.play().catch(()=>{}).finally(()=>startVidCapture());
-        syncStageToCloud({sharedType:"video"});
-      }
-    };
-    fi.click();
-  },
-  zpdfnav:async(_,b)=>{
-    if(!canPresent()||ZS.sharedType!=="pdf"||!ZS.pdfDoc)return;
-    const delta=Number(b.dataset.p)||0;
-    const next=Math.max(1,Math.min(ZS.pdfNumPages||1,(ZS.pdfPage||1)+delta));
-    if(next===ZS.pdfPage)return;
-    await renderPdfPageToCanvas(next,true);
-  },
-  zslidenav:(_,b)=>{
-    if(!canPresent()||ZS.sharedType!=="slides"||!ZS.slides.length)return;
-    const delta=Number(b.dataset.p)||0;
-    ZS.slideIdx=Math.max(1,Math.min(ZS.slides.length,(ZS.slideIdx||1)+delta));
-    syncStageToCloud({sharedType:"slides",slides:ZS.slides,slideIdx:ZS.slideIdx});
-    draw();
-  },
-  zclearshare:async()=>{
-    ZS.scr?.getTracks().forEach(t=>t.stop());ZS.scr=null;
-    ZS.vidShareStream=null;dropVidEl();stopLiveFrameSync();
-    ZS.sharedImg="";ZS.sharedVid="";ZS.sharedUrl="";ZS.sharedType="";ZS.pageDataUrl="";ZS.liveFrameUrl="";ZS.pdfDoc=null;ZS.slides=[];ZS.textContent="";ZS.screenActive=0;ZS.menu=null;
-    releaseStageOverrideIfOwner();
-    await syncTracksToPeers();
-    syncStageToCloud({sharedType:"",sharedImg:"",pageDataUrl:"",liveFrameUrl:"",sharedVid:"",sharedUrl:"",slides:[],slideIdx:1,textContent:"",screenActive:0});
-    toast(A("تم إيقاف المشاركة","Stopped sharing"));
-    draw();
-  },
-  zcopy:()=>{const u=location.href;navigator.clipboard?.writeText(u).catch(()=>{});toast(A("تم نسخ الرابط","Link copied"))},
-  zdevices:()=>openDeviceTest(),
-  zreconnect:async()=>{
-    toast("↻ "+A("جارٍ إعادة الاتصال…","Reconnecting…"));
-    if(useSFU()){try{await ZS.sfu?.disconnect()}catch(e){}ZS.sfu=null;ZS.sfuTracks.clear();await connectSfu();return}
-    ZS.peers.forEach((_,uid)=>closePeer(uid));
-    touchPresence(true);
-    connectToPresentPeers();
-  },
-  zrec:()=>{
-    if(!st.adm)return;
-    if(ZS.rec&&ZS.rec.state!="inactive"){ZS.rec.stop();return}
-    const tracks=[];
-    if(ZS.scr)tracks.push(...ZS.scr.getTracks());
-    if(ZS.micStream)tracks.push(...ZS.micStream.getAudioTracks());
-    if(!tracks.length)return toast(A("لا يوجد صوت أو شاشة للتسجيل","No audio or screen track to record"));
-    const s=new MediaStream(tracks);ZS.ch=[];
-    const r=new MediaRecorder(s);ZS.rec=r;
-    r.ondataavailable=e=>{if(e.data.size)ZS.ch.push(e.data)};
-    r.onstop=()=>{const b=new Blob(ZS.ch,{type:r.mimeType||"video/webm"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="alnoor-session.webm";a.click();ZS.rec=null;draw()};
-    r.start();toast("⏺ "+A("بدأ التسجيل","Recording started"));draw();
-  },
-  zpurgechat:async()=>{if(!st.adm)return;const s=await getDocs(collection(db,"zoom_chat"));const b=writeBatch(db);s.docs.forEach(d=>b.delete(d.ref));await b.commit();toast(A("تم حذف الأرشيف","Archive deleted"))},
-  zstop:async()=>{
-    zStop();
-    if(st.adm&&st.zoom){await updateDoc(doc(db,"site","zoom"),{live:false}).catch(()=>{})}
-    if(st.zok)st.zok=0;
-    toast(A("تمت المغادرة","Left room"));
-    draw();
-  },
-
-  annToggleMode:()=>{if(!canPresent())return;LIVE.drawMode=!LIVE.drawMode;draw()},
-  annTool:(_,b)=>{if(!canPresent())return;LIVE.tool=b.dataset.p||"highlighter";LIVE.drawMode=true;LIVE.laser=null;updateAnnLaserDot();draw()},
-  annColor:(_,b)=>{if(!canPresent())return;LIVE.color=b.dataset.p||"#facc15";if(LIVE.tool==="eraser")LIVE.tool="highlighter";draw()},
-  annAddNote:()=>{
-    if(!canPresent())return;
-    LIVE.notes.push({id:"n_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),x:28,y:28,text:"",color:LIVE.color||"#6BA6A8"});
-    draw();emitLiveAnnotation();
-  },
-  annDelNote:(_,b)=>{if(!canPresent())return;LIVE.notes=LIVE.notes.filter(n=>n.id!==b.dataset.p);draw();emitLiveAnnotation()},
-  annUndo:()=>{
-    if(!canPresent()||!LIVE.strokes.length)return;
-    LIVE.redoStack.push(LIVE.strokes.pop());
-    paintAnnOverlay();emitLiveAnnotation();
-  },
-  annClear:()=>{
-    if(!canPresent())return;
-    LIVE.strokes=[];LIVE.redoStack=[];LIVE.activeStroke=null;LIVE.notes=[];LIVE.laser=null;
-    paintAnnOverlay();updateAnnLaserDot();draw();emitLiveAnnotation();
-  },
-  annBoardToggle:()=>{if(!canPresent())return;LIVE.boardOpen=!LIVE.boardOpen;LIVE.boardMinimized=false;draw();emitLiveAnnotation()},
-  bannMin:()=>{if(!canPresent())return;LIVE.boardMinimized=!LIVE.boardMinimized;draw();emitLiveAnnotation()},
-  bannClose:()=>{if(!canPresent())return;LIVE.boardOpen=false;draw();emitLiveAnnotation()},
-  bannDark:()=>{if(!canPresent())return;LIVE.boardDark=!LIVE.boardDark;draw();emitLiveAnnotation()},
-  bannTool:(_,b)=>{if(!canPresent())return;LIVE.boardTool=b.dataset.p||"pen";draw()},
-  bannColor:(_,b)=>{if(!canPresent())return;LIVE.boardColor=b.dataset.p||"#0f172a";if(LIVE.boardTool==="eraser")LIVE.boardTool="pen";draw()},
-  bannAddNote:()=>{
-    if(!canPresent())return;
-    LIVE.boardNotes.push({id:"bn_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),x:16,y:16,text:"",color:LIVE.boardColor||"#6BA6A8"});
-    draw();emitLiveAnnotation();
-  },
-  bannDelNote:(_,b)=>{if(!canPresent())return;LIVE.boardNotes=LIVE.boardNotes.filter(n=>n.id!==b.dataset.p);draw();emitLiveAnnotation()},
-  bannUndo:()=>{if(!canPresent()||!LIVE.boardStrokes.length)return;LIVE.boardRedo.push(LIVE.boardStrokes.pop());paintAnnBoard();emitLiveAnnotation()},
-  bannClear:()=>{if(!canPresent())return;LIVE.boardStrokes=[];LIVE.boardRedo=[];LIVE.boardActive=null;LIVE.boardNotes=[];paintAnnBoard();draw();emitLiveAnnotation()}
+ // Live Stage Annotation & Floating Note Board Actions
+ annToggleMode:()=>{
+   if(!canPresent())return;
+   LIVE.drawMode=!LIVE.drawMode;
+   if(!LIVE.drawMode)LIVE.laser=null;
+   draw();
+ },
+ annTool:t=>{
+   if(!canPresent())return;
+   LIVE.tool=t;
+   LIVE.drawMode=true;
+   if(t!=="laser")LIVE.laser=null;
+   draw();
+ },
+ annColor:c=>{
+   if(!canPresent())return;
+   LIVE.color=c;
+   if(LIVE.tool==="eraser")LIVE.tool="highlighter";
+   draw();
+ },
+ annAddNote:()=>{
+   if(!canPresent())return;
+   const id="n_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+   LIVE.notes.push({id,x:24+(LIVE.notes.length%5)*22,y:24+(LIVE.notes.length%5)*22,text:"",color:LIVE.color});
+   draw();
+   emitLiveAnnotation();
+ },
+ annDelNote:id=>{
+   if(!canPresent())return;
+   LIVE.notes=LIVE.notes.filter(n=>n.id!==id);
+   draw();
+   emitLiveAnnotation();
+ },
+ annUndo:()=>{
+   if(!canPresent())return;
+   if(LIVE.strokes.length){
+     LIVE.redoStack.push(LIVE.strokes.pop());
+     paintAnnOverlay();
+     emitLiveAnnotation();
+   }
+ },
+ annClear:()=>{
+   if(!canPresent())return;
+   LIVE.strokes=[];LIVE.redoStack=[];LIVE.activeStroke=null;LIVE.laser=null;LIVE.notes=[];
+   draw();
+   emitLiveAnnotation();
+ },
+ annBoardToggle:()=>{
+   if(!canPresent())return;
+   LIVE.boardOpen=!LIVE.boardOpen;
+   if(LIVE.boardOpen)LIVE.boardMinimized=false;
+   draw();
+   emitLiveAnnotation();
+ },
+ bannTool:t=>{if(!canPresent())return;LIVE.boardTool=t;draw()},
+ bannColor:c=>{if(!canPresent())return;LIVE.boardColor=c;if(LIVE.boardTool==="eraser")LIVE.boardTool="pen";draw()},
+ bannDark:()=>{if(!canPresent())return;LIVE.boardDark=!LIVE.boardDark;draw();emitLiveAnnotation()},
+ bannMin:()=>{if(!canPresent())return;LIVE.boardMinimized=!LIVE.boardMinimized;draw();emitLiveAnnotation()},
+ bannClose:()=>{if(!canPresent())return;LIVE.boardOpen=false;draw();emitLiveAnnotation()},
+ bannAddNote:()=>{
+   if(!canPresent())return;
+   const id="bn_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+   LIVE.boardNotes.push({id,x:16+(LIVE.boardNotes.length%4)*18,y:16+(LIVE.boardNotes.length%4)*18,text:"",color:"#6BA6A8"});
+   draw();
+   emitLiveAnnotation();
+ },
+ bannDelNote:id=>{
+   if(!canPresent())return;
+   LIVE.boardNotes=LIVE.boardNotes.filter(n=>n.id!==id);
+   draw();
+   emitLiveAnnotation();
+ },
+ bannUndo:()=>{
+   if(!canPresent())return;
+   if(LIVE.boardStrokes.length){
+     LIVE.boardStrokes.pop();
+     paintAnnBoard();
+     emitLiveAnnotation();
+   }
+ },
+ bannClear:()=>{
+   if(!canPresent())return;
+   LIVE.boardStrokes=[];LIVE.boardActive=null;LIVE.boardNotes=[];
+   draw();
+   emitLiveAnnotation();
+ }
 };
 
-function setupVideoTrimmerForInput(file,prefix){
-  const box=$(`${prefix}-trim-box`);
-  const vid=$(`${prefix}-trim-vid`);
-  const slider=$(`${prefix}-trim-start`);
-  const info=$(`${prefix}-trim-info`);
-  if(!file||!box||!vid||!slider||!info)return;
-  if(!/^video\//.test(file.type)){box.style.display="none";AD_CLIP.file=null;return}
-  if(AD_CLIP.url)URL.revokeObjectURL(AD_CLIP.url);
-  const url=URL.createObjectURL(file);
-  AD_CLIP.file=file;AD_CLIP.url=url;AD_CLIP.start=0;AD_CLIP.duration=6;
-  box.style.display="block";
-  vid.src=url;
-  vid.onloadedmetadata=()=>{
-    const total=Number.isFinite(vid.duration)&&vid.duration>0?vid.duration:6;
-    AD_CLIP.duration=total;
-    const maxStart=Math.max(0,Number((total-0.5).toFixed(1)));
-    slider.min="0";slider.max=String(maxStart);slider.step="0.5";slider.value="0";
-    const updateLabel=()=>{
-      const stSec=Math.min(maxStart,Math.max(0,Number(slider.value)||0));
-      AD_CLIP.start=stSec;
-      const endSec=Math.min(total,stSec+6);
-      const lenSec=Math.max(0.5,endSec-stSec);
-      info.textContent=A(`المقطع المحدد: من ${stSec.toFixed(1)}ث إلى ${endSec.toFixed(1)}ث (${lenSec.toFixed(1)} ثوانٍ — بحد أقصى 6 ثوانٍ)`,`Selected clip: ${stSec.toFixed(1)}s to ${endSec.toFixed(1)}s (${lenSec.toFixed(1)}s — 6s max)`);
-    };
-    slider.oninput=()=>{updateLabel();vid.currentTime=AD_CLIP.start};
-    updateLabel();
-  };
-}
-
-document.addEventListener("change",async e=>{
-  const t=e.target;
-  if(t.dataset.c=="filt"){st.filt=t.value;draw()}
-  else if(t.dataset.c=="rs"){st.rs=t.value;draw()}
-  else if(t.type==="file"&&t.id.endsWith("-ads-file")){
-    const prefix=t.id.replace(/-file$/,"");
-    setupVideoTrimmerForInput(t.files?.[0],prefix);
-  }
-  else if(t.id==="p-photo-file"&&t.files?.[0]){
-    try{
-      const src=await compressToDataUrl(t.files[0],900,900,480000);
-      st.crops["me"]={src,zoom:1,x:0,y:0};
-      draw();
-    }catch(err){toast("⚠️ "+err.message)}
-  }
-  else if(t.type==="file"&&/^e-team-[^-]+-file$/.test(t.id)&&t.files?.[0]){
-    const id=t.id.slice(7,-5);
-    try{
-      const src=await compressToDataUrl(t.files[0],900,900,480000);
-      st.crops[id]={src,zoom:1,x:0,y:0};
-      draw();
-    }catch(err){toast("⚠️ "+err.message)}
-  }
-});
-
-document.addEventListener("input",e=>{
-  const sl=e.target.closest("[data-crop-slider]");
-  if(!sl)return;
-  const[id,prop]=sl.dataset.cropSlider.split("|");
-  if(!st.crops[id])return;
-  st.crops[id][prop]=parseFloat(sl.value)||0;
-  syncCropPreview(id);
-});
-
-document.addEventListener("pointerdown",e=>{
-  const stage=e.target.closest("[data-crop-id]");
-  if(!stage)return;
-  const id=stage.dataset.cropId,cr=st.crops[id];
-  if(!cr)return;
-  e.preventDefault();
-  stage.setPointerCapture?.(e.pointerId);
-  const startX=e.clientX,startY=e.clientY,origX=cr.x||0,origY=cr.y||0;
-  const onMove=ev=>{
-    cr.x=Math.max(-75,Math.min(75,Math.round(origX+(ev.clientX-startX))));
-    cr.y=Math.max(-75,Math.min(75,Math.round(origY+(ev.clientY-startY))));
-    syncCropPreview(id);
-    const xSl=stage.parentElement?.querySelector(`[data-crop-slider="${id}|x"]`);
-    const ySl=stage.parentElement?.querySelector(`[data-crop-slider="${id}|y"]`);
-    if(xSl)xSl.value=cr.x;
-    if(ySl)ySl.value=cr.y;
-  };
-  const onUp=()=>{stage.removeEventListener("pointermove",onMove);stage.removeEventListener("pointerup",onUp)};
-  stage.addEventListener("pointermove",onMove);
-  stage.addEventListener("pointerup",onUp);
-});
+document.addEventListener("pointerdown",unlockRemoteAudioOnGesture,{passive:true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&st.menuOpen)setMenuOpen(false)});
 
 document.addEventListener("click",e=>{
-  unlockRemoteAudioOnGesture();
-  const navLink=e.target.closest("a[data-nav-link]");
-  if(navLink){setMenuOpen(false);return}
-  if(ZS.menu&&!e.target.closest(".z-popover")&&!e.target.closest('[data-a="zmenu"]')){
-    ZS.menu=null;draw();
+  const t=e.target;
+  if(ZS.menu&&!t.closest?.(".z-popover")&&!t.closest?.('[data-a="zmenu"]')){
+    ZS.menu=null;
+    draw();
   }
-  const b=e.target.closest("[data-a]");
+  const b=t.closest?.("[data-a]");
   if(b){
-    const actName=b.dataset.a;
-    if(actName in ACT)ACT[actName](e,b);
+    if(b.tagName==="A")e.preventDefault();
+    ACT[b.dataset.a]?.(b.dataset.p,b);
+  }
+});
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.id=="fc")st.fc=el.value;
+  if(el.id&&el.id.endsWith("-trim-start")){
+    const start=Number(el.value)||0;
+    AD_CLIP.start=start;
+    const prefix=el.id.replace(/-trim-start$/,"");
+    const vid=$(`${prefix}-trim-vid`);
+    const info=$(`${prefix}-trim-info`);
+    const end=Math.min(AD_CLIP.duration||6,start+6);
+    if(vid&&Number.isFinite(start))try{vid.currentTime=start}catch(err){}
+    if(info)info.textContent=A(`المقطع المحدد: من ${start.toFixed(1)}ث إلى ${end.toFixed(1)}ث (${(end-start).toFixed(1)} ثوانٍ)`,`Selected clip: ${start.toFixed(1)}s to ${end.toFixed(1)}s (${(end-start).toFixed(1)}s)`);
+  }
+  const sl=el.dataset?.cropSlider;
+  if(sl){const[id,prop]=sl.split("|");if(st.crops[id]){st.crops[id][prop]=Number(el.value);syncCropPreview(id)}}
+});
+document.addEventListener("change",e=>{const c=e.target.dataset?.c;if(c=="filt"){st.filt=e.target.value;draw()}
+  if(c=="st")run(()=>changeRegistrationStatus(e.target.dataset.u,e.target.dataset.i,e.target.value),A("تم التحديث وحفظ رسالة الطالب","Updated and saved student message"));
+  const fileEl=e.target;
+  // Handle 6-second video preview & start-second picker on announcements file inputs
+  if(fileEl?.type==="file"&&/^([ne]-ads(?:-[^-]+)?)-file$/.test(fileEl.id)){
+    const prefix=fileEl.id.replace(/-file$/,"");
+    const box=$(`${prefix}-trim-box`);
+    const vid=$(`${prefix}-trim-vid`);
+    const slider=$(`${prefix}-trim-start`);
+    const info=$(`${prefix}-trim-info`);
+    const f=fileEl.files?.[0];
+    if(AD_CLIP.url){try{URL.revokeObjectURL(AD_CLIP.url)}catch(err){}AD_CLIP.url=""}
+    AD_CLIP.file=f||null;AD_CLIP.start=0;AD_CLIP.duration=6;
+    if(f&&/^video\//.test(f.type)&&box&&vid){
+      const objUrl=URL.createObjectURL(f);
+      AD_CLIP.url=objUrl;
+      vid.src=objUrl;
+      box.style.display="block";
+      vid.onloadedmetadata=()=>{
+        const dur=Number.isFinite(vid.duration)&&vid.duration>0?vid.duration:6;
+        AD_CLIP.duration=dur;
+        const maxStart=Math.max(0,Number((dur-6).toFixed(1)));
+        if(slider){slider.max=String(maxStart);slider.value="0";slider.disabled=maxStart<=0}
+        const end=Math.min(dur,6);
+        if(info)info.textContent=A(`مدة الفيديو ${dur.toFixed(1)}ث — المقطع المختار: من 0.0ث إلى ${end.toFixed(1)}ث (6 ثوانٍ كحد أقصى)`,`Video length ${dur.toFixed(1)}s — Selected clip: 0.0s to ${end.toFixed(1)}s (6s max)`);
+      };
+    }else if(box){
+      box.style.display="none";
+    }
+  }
+  if(fileEl?.id==="p-photo-file"){
+    const f=fileEl.files?.[0];
+    if(!f||!/^image\//.test(f.type))return;
+    const reader=new FileReader();
+    reader.onload=ev=>{st.crops.me={src:String(ev.target?.result||""),zoom:1,x:0,y:0};draw()};
+    reader.readAsDataURL(f);
     return;
   }
-  const dlg=$("admin-users-modal");
-  if(dlg&&dlg.open&&e.target===dlg){
-    st.usersModalOpen=false;dlg.close();
-  }
-});
-document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"&&st.menuOpen){setMenuOpen(false);return}
-  const t=e.target.closest("[data-e]");if(t&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();ACT[t.dataset.e]?.()}
-});
-window.addEventListener("resize",()=>{
-  if(route()=="zoom-alnoor"&&inRoom()){
-    paintAnnOverlay();paintAnnBoard();updateAnnLaserDot();applyAnnBoardGeometry();
-  }
-});
-window.addEventListener("hashchange",()=>{setMenuOpen(false);draw()});
-document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"&&ZS.joined){
-    requestWakeLock();
-    touchPresence(true);
-    syncAudioElements();
-  }else if(document.visibilityState==="hidden"){
-    releaseWakeLock();
-  }
-});
+  const m=fileEl?.id?.match(/^(?:e-team-([^-]+)|(n-team))-file$/);
+  if(m){const key=m[1]||m[2],f=fileEl.files?.[0];if(!f||!/^image\//.test(f.type))return;const r=new FileReader();r.onload=ev=>{st.crops[key]={src:String(ev.target?.result||""),zoom:1,x:0,y:0};draw()};r.readAsDataURL(f)}});
 
+let cropDrag=null;
+document.addEventListener("pointerdown",e=>{const stage=e.target.closest?.(".crop-stage");if(!stage)return;const id=stage.dataset.cropId,cr=st.crops[id];if(!cr)return;e.preventDefault();stage.setPointerCapture?.(e.pointerId);cropDrag={id,sx:e.clientX,sy:e.clientY,ox:cr.x,oy:cr.y}});
+document.addEventListener("pointermove",e=>{if(!cropDrag)return;const cr=st.crops[cropDrag.id];if(!cr)return;cr.x=Math.max(-75,Math.min(75,Math.round(cropDrag.ox+(e.clientX-cropDrag.sx))));cr.y=Math.max(-75,Math.min(75,Math.round(cropDrag.oy+(e.clientY-cropDrag.sy))));syncCropPreview(cropDrag.id);const xi=document.querySelector(`[data-crop-slider="${cropDrag.id}|x"]`),yi=document.querySelector(`[data-crop-slider="${cropDrag.id}|y"]`);if(xi)xi.value=cr.x;if(yi)yi.value=cr.y});
+document.addEventListener("pointerup",()=>cropDrag=null);
+document.addEventListener("pointercancel",()=>cropDrag=null);
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.dataset?.e)ACT[e.target.dataset.e]?.()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ZS.joined)requestWakeLock()});
+addEventListener("beforeunload",()=>{try{zStop()}catch(e){}});
+addEventListener("resize",()=>{
+  if(route()==="zoom-alnoor"&&ZS.joined){
+    paintAnnOverlay();
+    paintAnnBoard();
+    updateAnnLaserDot();
+    applyAnnBoardGeometry();
+  }
+});
+addEventListener("hashchange",draw);
 initTheme();
-document.documentElement.dir=st.lang=="ar"?"rtl":"ltr";
-document.documentElement.lang=st.lang;
-
-const STEPS_AR=[
-  {sym:"✚",t:"أهلاً بك في منصة النور",b:"منصة طلابية للدورات والتطوعات والانضمام لتيم والمحاضرات المباشرة.",n:"دخول فوري بضغطة واحدة عبر حساب Google بدون تعليق حتى مع آلاف المستخدمين."},
-  {sym:"⚡",t:"دخول سريع وملف جاهز",b:"سجّل دخولك عبر Google ثم أكمل اسمك الثلاثي ورقم الواتساب في لوحتي.",n:"يمكنك العودة في أي وقت دون إعادة إدخال بيانات معقدة."},
-  {sym:"🎓",t:"الدورات والتطوعات والانضمام لتيم",b:"تصفح الدورات والمبادرات التطوعية وفرص الانضمام لتيم مع البوسترات والتفاصيل.",n:"تابع حالة طلبك والقبول مباشرة من لوحتي وصندوق الرسائل."},
-  {sym:"🎥",t:"محاضرات ZOOM وصوت واضح",b:"ادخل الغرفة المباشرة وتابع الشاشة والتعليقات التوضيحية والصوت الواضح.",n:"استخدم «فحص الأجهزة» قبل الجلسة للتأكد من وضوح المايك والصوت."}
-];
-const STEPS_EN=[
-  {sym:"✚",t:"Welcome to Al-Noor",b:"A student platform for courses, volunteering, joining teams, and live lectures.",n:"Instant one-tap Google sign-in without lag even with thousands of users."},
-  {sym:"⚡",t:"Fast sign-in & profile",b:"Sign in with Google, then complete your full name and WhatsApp in My Dashboard.",n:"Pick up right where you left off anytime."},
-  {sym:"🎓",t:"Courses, volunteering & team join",b:"Explore courses, volunteer initiatives, and team openings with posters and details.",n:"Track approvals in My Dashboard and the Message Inbox."},
-  {sym:"🎥",t:"ZOOM rooms & clear audio",b:"Join live rooms to follow shared screens, live annotations, and clear audio.",n:"Run Device Check beforehand to verify your mic and speaker."}
-];
-
-function openOnboarding(invoker){
-  let dlg=$("alnoor-onboard");
-  if(!dlg){
-    dlg=document.createElement("dialog");dlg.id="alnoor-onboard";dlg.className="onboard-dialog";
-    dlg.innerHTML=`<div class="onboard-head"><span id="onboard-kicker"></span><button type="button" class="onboard-skip" id="onboard-skip"></button></div>
-      <div class="onboard-art"><div class="onboard-symbol" id="onboard-sym"></div><svg viewBox="0 0 240 28" aria-hidden="true"><path d="M0 14 Q30 2 60 14 T120 14 T180 14 T240 14" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".45"/></svg></div>
-      <div class="onboard-body"><h2 id="onboard-title" tabindex="-1"></h2><p id="onboard-desc"></p><div class="onboard-note" id="onboard-note"></div></div>
-      <ul class="onboard-progress" id="onboard-prog"></ul>
-      <div class="onboard-foot"><button type="button" class="btn g" id="onboard-prev"></button><span class="onboard-count" id="onboard-count"></span><button type="button" class="btn t" id="onboard-next"></button></div>`;
-    document.body.appendChild(dlg);
-    dlg.addEventListener("cancel",e=>{e.preventDefault();closeOnboarding()});
-  }
-  const steps=st.lang=="ar"?STEPS_AR:STEPS_EN;
-  let idx=0;
-  const render=()=>{
-    const s=steps[idx];
-    $("onboard-kicker").textContent=A("دليل منصة النور","Al-Noor guide");
-    $("onboard-skip").textContent=A("تخطي","Skip");
-    $("onboard-sym").textContent=s.sym;
-    $("onboard-title").textContent=s.t;
-    $("onboard-desc").textContent=s.b;
-    $("onboard-note").textContent=s.n;
-    $("onboard-count").textContent=`${idx+1} / ${steps.length}`;
-    $("onboard-prev").textContent=A("السابق","Back");
-    $("onboard-prev").disabled=idx===0;
-    $("onboard-next").textContent=idx===steps.length-1?A("ابدأ الآن","Get started"):A("التالي","Next");
-    $("onboard-prog").innerHTML=steps.map((_,i)=>`<li class="${i<idx?"complete":""}" ${i===idx?'aria-current="step"':""}></li>`).join("");
-  };
-  $("onboard-skip").onclick=closeOnboarding;
-  $("onboard-prev").onclick=()=>{if(idx>0){idx--;render();$("onboard-title").focus()}};
-  $("onboard-next").onclick=()=>{if(idx<steps.length-1){idx++;render();$("onboard-title").focus()}else closeOnboarding()};
-  dlg._invoker=invoker||document.activeElement;
-  render();
-  if(!dlg.open)dlg.showModal();
-  $("onboard-title").focus();
-}
-function closeOnboarding(){const dlg=$("alnoor-onboard");if(!dlg)return;if(dlg.open)dlg.close();dlg._invoker?.focus?.()}
-
 draw();
 </script>
 </body>
