@@ -2182,10 +2182,25 @@ async function connectSfu(){
   let room;
   try{
     const idToken=await st.user.getIdToken();
-    const response=await fetch(endpoint.href,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},body:JSON.stringify({roomId:ZS.roomId}),cache:"no-store",signal:AbortSignal.timeout(20000)});
-    if(!response.ok)throw new Error(A("رفض خادم البث الدخول؛ تحقق من العضوية والصلاحيات","Media server denied entry; verify membership and permissions"));
-    const access=await response.json();
-    if(typeof access.url!=="string"||!access.url.startsWith("wss://")||typeof access.token!=="string")throw new Error(A("استجابة خادم البث غير صالحة","Invalid media server response"));
+    const response=await fetch(endpoint.href,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},
+      body:JSON.stringify({roomId:ZS.roomId}),
+      cache:"no-store",
+      signal:AbortSignal.timeout(20000)
+    });
+    const rawBody=await response.text();
+    let access={};
+    try{access=rawBody?JSON.parse(rawBody):{}}catch(parseErr){
+      throw new Error(A("رد خادم الرموز ليس JSON صالحًا","Token server returned invalid JSON"));
+    }
+    if(!response.ok){
+      const detail=access.error||access.message||rawBody.slice(0,140)||`HTTP ${response.status}`;
+      throw new Error(A("فشل طلب رمز البث: ","Token request failed: ")+detail);
+    }
+    if(typeof access.url!=="string"||!access.url.startsWith("wss://")||typeof access.token!=="string"){
+      throw new Error(A("استجابة خادم البث تفتقر لرابط wss:// أو الرمز","Token response missing valid wss:// url or token"));
+    }
     const LK=ZS.sfuModule=await import(CONFERENCE.sdkUrl);
     if(!ZS.joined||epoch!==ZS.sfuEpoch)return;
     room=new LK.Room({
@@ -2276,7 +2291,13 @@ async function connectSfu(){
     updateParticipants();await syncSfuTracks();scheduleRtcRedraw();
   }catch(e){
     if(room){if(ZS.sfu===room)ZS.sfu=null;await room.disconnect().catch(()=>{})}
-    throw new Error(A("تعذر الاتصال بخادم البث. تحقق من الخادم والصلاحيات والشبكة.","Could not connect to the media server. Check server, permissions and network."));
+    const reason=e?.message||String(e||"unknown error");
+    console.error("SFU connect failed:",e);
+    if(ZS.joined&&!ZS.rtcUnsub){
+      startRtcSignalingSub();
+      touchPresence(true);
+    }
+    throw new Error(A("تعذر الاتصال بخادم البث (","Could not connect to media server (")+reason+")");
   }finally{if(epoch===ZS.sfuEpoch)ZS.sfuConnecting=false}
 }
 let sfuSyncQueue=Promise.resolve();
@@ -4287,4 +4308,4 @@ initTheme();
 draw();
 </script>
 </body>
-</html>
+  </html>
