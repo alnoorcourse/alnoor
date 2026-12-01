@@ -1524,7 +1524,19 @@ async function signInWithGoogleFast(){
 
 const sub=(q,cb,k)=>onSnapshot(q,s=>{cb(s);rd(k)},e=>{console.error(e);toast("⚠️ "+A("تعذرت المزامنة: ","Sync error: ")+e.code)});
 function rd(k){
-  if(k=="zoom_presence"){if(!ZS.presChanged)return;ZS.presChanged=0}
+  if(k=="zoom_presence"||k=="zoom_reactions"||k=="zoom_hands"){
+    const cnt=Math.max(1,Object.keys(ZS.presence||{}).length);
+    document.querySelectorAll("[data-live-count]").forEach(el=>el.textContent=String(cnt));
+    if(k=="zoom_presence")return;
+    if(k=="zoom_reactions"){
+      const stack=$("z-reactions-stack");
+      if(stack){
+        stack.innerHTML=ZS.reactions.map(r=>`<div class="z-reaction-pop"><span>${esc(r.emoji||"👍")}</span><b style="font-size:12px">${esc(r.name||"")}</b></div>`).join("");
+        return;
+      }
+    }
+    if(k=="zoom_hands"&&!st.adm)return;
+  }
   if(k=="zoom_stage"&&!ZS.stageDraw)return;
   if(route()=="zoom-alnoor"&&k&&/zoom_chat|zoom_reactions|zoom_presence|zoom_stage/.test(k)){
     const zr=$("zr");
@@ -1623,7 +1635,7 @@ function stopDurationTicker(){
   DUR_TIMER=0;
 }
 
-function canvasToFastSyncedImage(canvas,maxLen=520000,maxDim=1280,quality=0.78){
+function canvasToFastSyncedImage(canvas,maxLen=180000,maxDim=1100,quality=0.72){
   if(!canvas||!canvas.width||!canvas.height)return"";
   const tmp=document.createElement("canvas");
   let w=canvas.width,h=canvas.height;
@@ -1638,17 +1650,23 @@ function canvasToFastSyncedImage(canvas,maxLen=520000,maxDim=1280,quality=0.78){
   ctx.fillStyle="#ffffff";
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(canvas,0,0,w,h);
-  let out=tmp.toDataURL("image/jpeg",quality);
+  let q=quality,out=tmp.toDataURL("image/jpeg",q);
+  while(out.length>maxLen&&q>0.42){
+    q-=0.08;
+    out=tmp.toDataURL("image/jpeg",q);
+  }
   if(out.length>maxLen){
     const s2=document.createElement("canvas");
-    s2.width=Math.max(1,Math.round(w*0.82));
-    s2.height=Math.max(1,Math.round(h*0.82));
+    s2.width=Math.max(1,Math.round(w*0.75));
+    s2.height=Math.max(1,Math.round(h*0.75));
     const c2=s2.getContext("2d");
     c2.imageSmoothingEnabled=true;c2.imageSmoothingQuality="high";
+    c2.fillStyle="#ffffff";
+    c2.fillRect(0,0,s2.width,s2.height);
     c2.drawImage(tmp,0,0,s2.width,s2.height);
-    out=s2.toDataURL("image/jpeg",0.68);
+    out=s2.toDataURL("image/jpeg",0.65);
   }
-  return out.length<=660000?out:"";
+  return out.length<=350000?out:"";
 }
 
 function startLiveFrameSync(){
@@ -1671,18 +1689,8 @@ function startLiveFrameSync(){
         const payload=buildStagePayload({liveFrameUrl:frame,screenActive:!!ZS.scr});
         try{zoomBC?.postMessage({type:"liveFrame",frame})}catch(e){}
         broadcastStageOverPeers(payload);
-        if(db&&st.user){
-          setDoc(doc(db,"zoom_presence",st.user.uid),{
-            uid:st.user.uid,
-            roomId:ZS.roomId,
-            sid:ZS.sid,
-            name:displayName(),
-            isAdmin:!!st.adm,
-            isPresenter:canPresent()&&!st.adm,
-            sharing:true,
-            stagePayload:JSON.stringify(payload).slice(0,680000),
-            lastSeen:Date.now()
-          },{merge:true}).catch(()=>{});
+        if(db){
+          setDoc(doc(db,"site","zoom_stage"),payload,{merge:false}).catch(()=>{});
         }
       }
     }catch(e){}
@@ -1719,11 +1727,11 @@ function buildStagePayload(extra={}){
     overrideHost:isOverride,
     roomId:ZS.roomId||String(st.zoom?.ts||""),
     sharedType:ZS.sharedType||"",
-    sharedImg:(ZS.sharedImg&&ZS.sharedImg.length<660000)?ZS.sharedImg:"",
-    pageDataUrl:(ZS.pageDataUrl&&ZS.pageDataUrl.length<660000)?ZS.pageDataUrl:"",
-    liveFrameUrl:(ZS.liveFrameUrl&&ZS.liveFrameUrl.length<520000)?ZS.liveFrameUrl:"",
-    sharedVid:(ZS.sharedVid&&!ZS.sharedVid.startsWith("blob:")&&ZS.sharedVid.length<660000)?ZS.sharedVid:"",
-    sharedUrl:(ZS.sharedUrl&&!ZS.sharedUrl.startsWith("blob:")&&ZS.sharedUrl.length<660000)?ZS.sharedUrl:"",
+    sharedImg:(ZS.sharedImg&&ZS.sharedImg.length<350000)?ZS.sharedImg:"",
+    pageDataUrl:(ZS.pageDataUrl&&ZS.pageDataUrl.length<350000)?ZS.pageDataUrl:"",
+    liveFrameUrl:(ZS.liveFrameUrl&&ZS.liveFrameUrl.length<350000)?ZS.liveFrameUrl:"",
+    sharedVid:(ZS.sharedVid&&!ZS.sharedVid.startsWith("blob:")&&ZS.sharedVid.length<350000)?ZS.sharedVid:"",
+    sharedUrl:(ZS.sharedUrl&&!ZS.sharedUrl.startsWith("blob:")&&ZS.sharedUrl.length<350000)?ZS.sharedUrl:"",
     pdfPage:ZS.pdfPage||1,
     pdfNumPages:ZS.pdfNumPages||1,
     slides:Array.isArray(ZS.slides)?ZS.slides.slice(0,120):[],
@@ -1770,21 +1778,9 @@ function syncStageToCloud(extra={}){
   broadcastStageOverPeers(payload);
   if(db){
     setDoc(doc(db,"site","zoom_stage"),payload,{merge:false}).catch(e=>{
-      console.warn("zoom_stage write fallback via peers:",e?.code||e);
+      console.error("zoom_stage write error:",e);
+      toast("⚠️ "+A("تعذر مزامنة الشريحة عبر السحابة، يتم البث المباشر","Cloud slide sync delayed, using live stream"));
     });
-    if(st.user){
-      setDoc(doc(db,"zoom_presence",st.user.uid),{
-        uid:st.user.uid,
-        roomId:ZS.roomId,
-        sid:ZS.sid,
-        name:displayName(),
-        isAdmin:!!st.adm,
-        isPresenter:canPresent()&&!st.adm,
-        sharing:hasContent,
-        stagePayload:JSON.stringify(payload).slice(0,650000),
-        lastSeen:Date.now()
-      },{merge:true}).catch(()=>{});
-    }
   }
 }
 
@@ -2073,23 +2069,44 @@ async function syncTracksToPeers(){
 
 function syncAudioElements(){
   let h=$("rtc-audio");
-  if(!h){h=document.createElement("div");h.id="rtc-audio";h.style.cssText="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";document.body.appendChild(h)}
+  if(!h){
+    h=document.createElement("div");
+    h.id="rtc-audio";
+    h.style.cssText="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none";
+    document.body.appendChild(h);
+  }
   const want=new Set();
+  let blocked=false;
   ZS.remoteStreams.forEach((info,uid)=>{
     ["mic","sys"].forEach(role=>{
-      const s=info.streams?.[role];if(!s)return;
-      const k=uid+"_"+role;want.add(k);
+      const s=info.streams?.[role];
+      if(!s||!s.getAudioTracks().length)return;
+      const k=uid+"_"+role;
+      want.add(k);
       let el=[...h.children].find(x=>x.dataset.k===k);
-      if(!el){el=document.createElement("audio");el.dataset.k=k;el.autoplay=true;el.setAttribute("playsinline","");h.appendChild(el)}
+      if(!el){
+        el=document.createElement("audio");
+        el.dataset.k=k;
+        el.autoplay=true;
+        el.playsInline=true;
+        el.setAttribute("playsinline","");
+        h.appendChild(el);
+      }
       if(el.srcObject!==s)el.srcObject=s;
-      el.muted=!ZS.speaker;el.volume=1;
-      if(el.paused)el.play().catch(()=>{
-        clearTimeout(audioWarnT);
-        audioWarnT=setTimeout(()=>toast("🔊 "+A("اضغط في أي مكان لتشغيل الصوت","Tap anywhere to enable sound")),400);
-      });
+      el.muted=!ZS.speaker;
+      el.volume=1;
+      if(el.paused){
+        el.play().catch(()=>{
+          blocked=true;
+          clearTimeout(audioWarnT);
+          audioWarnT=setTimeout(()=>toast("🔊 "+A("اضغط على زر «تفعيل الصوت» في الأعلى لسماع المحاضر","Tap the Enable Audio button at the top to hear the host")),400);
+        });
+      }
     });
   });
   [...h.children].forEach(el=>{if(!want.has(el.dataset.k))el.remove()});
+  const banner=$("z-audio-unlock-btn");
+  if(banner)banner.style.display=blocked?"inline-flex":"none";
   refreshRecordingAudioMix();
 }
 
@@ -2727,8 +2744,9 @@ async function connectSfu(){
     const LK=ZS.sfuModule=await import(CONFERENCE.sdkUrl);
     if(!ZS.joined||epoch!==ZS.sfuEpoch)return;
     room=new LK.Room({
-      adaptiveStream:false,
+      adaptiveStream:true,
       dynacast:true,
+      disconnectOnPageLeave:true,
       audioCaptureDefaults:{autoGainControl:true,echoCancellation:true,noiseSuppression:true,channelCount:1,sampleRate:48000},
       videoCaptureDefaults:{resolution:{width:1280,height:720,frameRate:24}},
       publishDefaults:{
@@ -2737,36 +2755,78 @@ async function connectSfu(){
         red:true,
         audioPreset:LK.AudioPresets.speech,
         videoEncoding:{maxBitrate:900000,maxFramerate:24},
-        screenShareEncoding:{maxBitrate:1500000,maxFramerate:15}
+        screenShareEncoding:{maxBitrate:1600000,maxFramerate:15}
       }
     });
     ZS.sfu=room;
+
     const updateSubscriptions=()=>{
+      const S=LK.Track.Source;
       for(const participant of room.remoteParticipants.values()){
-        for(const publication of participant.trackPublications.values()){
-          publication.setSubscribed(true);
+        let role="";
+        try{role=JSON.parse(participant.metadata||"{}").role||""}catch(e){}
+        const isTeacher=(role==="admin"||role==="presenter");
+        for(const pub of participant.trackPublications.values()){
+          const isAudio=(pub.source===S.Microphone||pub.source===S.ScreenShareAudio||pub.kind==="audio");
+          const isScreen=(pub.source===S.ScreenShare);
+          const isTeacherCam=(isTeacher&&pub.source===S.Camera);
+          const shouldSub=isAudio||isScreen||isTeacherCam;
+          if(pub.isSubscribed!==shouldSub){
+            pub.setSubscribed(shouldSub);
+          }
         }
       }
     };
+
+    let partTimer=0;
     const updateParticipants=()=>{
       if(ZS.sfu!==room||!ZS.joined)return;
       const presence={};
       for(const participant of [room.localParticipant,...room.remoteParticipants.values()]){
-        let isAdmin=false;try{isAdmin=JSON.parse(participant.metadata||"{}").role==="admin"}catch(e){}
-        presence[participant.identity]={uid:participant.identity,name:participant.name||A("مشارك","Participant"),isAdmin,active:true,lastSeen:Date.now(),roomId:ZS.roomId};
+        let isAdmin=false,isPresenter=false;
+        try{
+          const meta=JSON.parse(participant.metadata||"{}");
+          isAdmin=meta.role==="admin";
+          isPresenter=meta.role==="presenter";
+        }catch(e){}
+        presence[participant.identity]={
+          uid:participant.identity,
+          name:participant.name||A("مشارك","Participant"),
+          isAdmin,isPresenter,active:true,lastSeen:Date.now(),roomId:ZS.roomId
+        };
       }
-      ZS.presence=presence;updateSubscriptions();scheduleRtcRedraw();
+      ZS.presence=presence;
+      updateSubscriptions();
+      clearTimeout(partTimer);
+      partTimer=setTimeout(()=>{
+        const cnt=Math.max(1,Object.keys(ZS.presence).length);
+        document.querySelectorAll("[data-live-count]").forEach(el=>el.textContent=String(cnt));
+      },250);
     };
-    room.on(LK.RoomEvent.ParticipantConnected,updateParticipants);
+
+    room.on(LK.RoomEvent.ParticipantConnected,p=>{
+      updateParticipants();
+      if(canPresent()&&ZS.joined){
+        const hasContent=!!(ZS.scr||ZS.screenActive||ZS.sharedType||ZS.sharedImg||ZS.sharedVid||ZS.pageDataUrl||ZS.liveFrameUrl);
+        if(hasContent)setTimeout(()=>broadcastStageOverPeers(buildStagePayload()),700);
+        if(LIVE.strokes.length||LIVE.notes.length||LIVE.boardOpen)setTimeout(()=>broadcastAnnOverPeers(buildAnnPayload()),900);
+      }
+    });
     room.on(LK.RoomEvent.TrackPublished,updateSubscriptions);
+    room.on(LK.RoomEvent.TrackUnmuted,updateSubscriptions);
     room.on(LK.RoomEvent.ParticipantMetadataChanged,updateParticipants);
     room.on(LK.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
       const S=LK.Track.Source;
-      const role=publication.source===S.Microphone?"mic":publication.source===S.Camera?"cam":publication.source===S.ScreenShare?"screen":"sys";
+      const role=publication.source===S.Microphone?"mic"
+        :publication.source===S.Camera?"cam"
+        :publication.source===S.ScreenShare?"screen"
+        :publication.source===S.ScreenShareAudio?"sys"
+        :(track.kind==="audio"?"mic":"cam");
       const info=ZS.remoteStreams.get(participant.identity)||{name:participant.name||A("مشارك","Participant"),streams:{}};
       try{const r=JSON.parse(participant.metadata||"{}").role;info.isAdmin=r==="admin";info.isPresenter=r==="presenter"}catch(e){info.isAdmin=false;info.isPresenter=false}
       info.streams[role]=new MediaStream([track.mediaStreamTrack]);
-      ZS.remoteStreams.set(participant.identity,info);syncAudioElements();scheduleRtcRedraw();
+      ZS.remoteStreams.set(participant.identity,info);syncAudioElements();
+      if(role==="screen"||role==="cam")scheduleRtcRedraw();
     });
     room.on(LK.RoomEvent.TrackUnsubscribed,(track,publication,participant)=>{
       const info=ZS.remoteStreams.get(participant.identity);
@@ -2802,25 +2862,27 @@ async function connectSfu(){
         rememberChat(m);
       }catch(e){}
     });
-    room.on(LK.RoomEvent.Reconnecting,()=>zs(A("جارٍ إعادة الاتصال…","Reconnecting…")));
-    room.on(LK.RoomEvent.Reconnected,()=>{syncSfuTracks();syncAudioElements();scheduleRtcRedraw()});
+    room.on(LK.RoomEvent.Reconnecting,()=>zs(A("جارٍ إعادة ربط الصوت والبث…","Reconnecting audio & stream…")));
+    room.on(LK.RoomEvent.Reconnected,()=>{syncSfuTracks();syncAudioElements();updateParticipants()});
     room.on(LK.RoomEvent.Disconnected,()=>{
       if(ZS.sfu!==room)return;
-      ZS.sfu=null;ZS.sfuTracks.clear();ZS.remoteStreams.clear();syncAudioElements();scheduleRtcRedraw();
-      if(ZS.joined)toast(A("انقطع البث. اضغط إعادة الاتصال.","Media disconnected. Press reconnect."));
+      ZS.sfu=null;ZS.sfuTracks.clear();ZS.remoteStreams.clear();syncAudioElements();
+      if(ZS.joined){
+        setTimeout(()=>{if(ZS.joined&&!ZS.sfu&&!ZS.sfuConnecting)connectSfu().catch(()=>{})},2000);
+      }
     });
     await room.connect(access.url,access.token,{autoSubscribe:false});
+    await room.startAudio().catch(()=>{});
     if(!ZS.joined||epoch!==ZS.sfuEpoch){await room.disconnect();return}
-    updateParticipants();await syncSfuTracks();scheduleRtcRedraw();
+    updateParticipants();await syncSfuTracks();syncAudioElements();scheduleRtcRedraw();
   }catch(e){
     if(room){if(ZS.sfu===room)ZS.sfu=null;await room.disconnect().catch(()=>{})}
     const reason=e?.message||String(e||"unknown error");
     console.error("SFU connect failed:",e);
-    if(ZS.joined&&!ZS.rtcUnsub){
-      startRtcSignalingSub();
-      touchPresence(true);
+    if(ZS.joined){
+      setTimeout(()=>{if(ZS.joined&&!ZS.sfu&&!ZS.sfuConnecting)connectSfu().catch(()=>{})},3000);
     }
-    throw new Error(A("تعذر الاتصال بخادم البث (","Could not connect to media server (")+reason+")");
+    throw new Error(A("تعذر الاتصال بخادم البث، جارٍ إعادة المحاولة تلقائياً… (","Media server busy, retrying automatically… (")+reason+")");
   }finally{if(epoch===ZS.sfuEpoch)ZS.sfuConnecting=false}
 }
 let sfuSyncQueue=Promise.resolve();
@@ -3076,9 +3138,14 @@ function joinRoom(){
   clearInterval(ZS.presenceTimer);
   ZS.presenceTimer=setInterval(()=>{
     if(!(route()=="zoom-alnoor"&&st.user&&ZS.joined))return;
-    if(++ZS.tick%5==0)touchPresence(true);
+    if(++ZS.tick%10==0)touchPresence(true);
+    if(canPresent()){
+      const hasContent=!!(ZS.scr||ZS.screenActive||ZS.sharedType||ZS.sharedImg||ZS.sharedVid||ZS.pageDataUrl||ZS.liveFrameUrl);
+      if(hasContent)broadcastStageOverPeers(buildStagePayload());
+      if(LIVE.strokes.length||LIVE.notes.length||LIVE.boardOpen)broadcastAnnOverPeers(buildAnnPayload());
+    }
     connectToPresentPeers();
-  },6000);
+  },3000);
 }
 
 function startZoomRealtimeSubs(){
@@ -3454,7 +3521,7 @@ function getStageOverrideState(){
 function zroom(){
   const {active:overrideActive,banner:overrideBanner}=getStageOverrideState();
   const myName=esc(displayName());
-  const hasScreen=!!(ZS.scr||ZS.screenActive);
+  const hasScreen=!!(ZS.scr||(ZS.screenActive&&ZS.sharedType!=="pdf"&&ZS.sharedType!=="pptx"));
   const hasCam=!!(ZS.cam&&ZS.cam1&&!ZS.audioOnly);
   const hasSharedDoc=!!ZS.sharedType;
   const hasAnyVisual=hasScreen||hasCam||!!ZS.sharedImg||!!ZS.sharedVid||hasSharedDoc||!!ZS.liveFrameUrl;
@@ -3469,7 +3536,7 @@ function zroom(){
       <span>🎛 <b>${A("تحكم الصوت:","Audio control:")}</b></span>
       <button type="button" class="z-btn${!ZS.roomCtrl.allowMic?" off":""}" style="height:28px;padding:0 10px;font-size:12px" data-a="zmuteall">🔇 ${A("كتم الكل","Mute all")}</button>
       <button type="button" class="z-btn${ZS.roomCtrl.allowMic?" on":""}" style="height:28px;padding:0 10px;font-size:12px" data-a="zunmuteall">🎙 ${A("السماح للكل","Allow all")}</button>
-      <span class="z-pill">👥 ${totalCount}</span>
+      <span class="z-pill">👥 <span data-live-count>${totalCount}</span></span>
     </div>`;
   }
 
@@ -3563,7 +3630,7 @@ function zroom(){
   }else if(!hasAnyVisual){
     stageContent=`${focusTopBar}<div class="z-empty">
       <h3>${A("ادعُ أشخاصاً للانضمام إليك","Invite people to join you")}</h3>
-      <button type="button" class="z-empty-btn" data-a="zside" data-p="people">👥 ${totalCount}</button>
+      <button type="button" class="z-empty-btn" data-a="zside" data-p="people">👥 <span data-live-count>${totalCount}</span></button>
       <button type="button" class="z-empty-btn" data-a="zcopy">🔗 ${A("نسخ رابط الدعوة","Copy invite link")}</button>
     </div>${peersHtml}`;
   }else{
@@ -3654,7 +3721,7 @@ function zroom(){
   }
 
   const reactionsFloat=ZS.reactions.length
-    ?`<div class="z-reactions-stack">${ZS.reactions.map(r=>`<div class="z-reaction-pop"><span>${esc(r.emoji||"👍")}</span><b style="font-size:12px">${esc(r.name||"")}</b></div>`).join("")}</div>`
+    ?`<div id="z-reactions-stack" class="z-reactions-stack">${ZS.reactions.map(r=>`<div class="z-reaction-pop"><span>${esc(r.emoji||"👍")}</span><b style="font-size:12px">${esc(r.name||"")}</b></div>`).join("")}</div>`
     :"";
 
   const isSharingNow=hasScreen||hasSharedDoc||!!ZS.sharedImg||!!ZS.sharedVid;
@@ -3665,7 +3732,8 @@ function zroom(){
         <span class="z-dot"></span>
         <span>ZOOM ALNOOR</span>
         <span class="z-pill" id="z-duration">00:00:00</span>
-        <span class="z-pill">👥 ${totalCount}</span>
+        <span class="z-pill">👥 <span data-live-count>${totalCount}</span></span>
+        <button type="button" id="z-audio-unlock-btn" class="z-btn on" style="display:none;height:28px;padding:0 10px;font-size:12px;background:#16a34a;border-color:#22c55e;color:#fff" data-a="zunlockaudio">🔊 ${A("اضغط لتفعيل الصوت","Tap to enable audio")}</button>
         ${ZS.recording?`<span class="z-rec-pill"><i></i>REC <span id="z-rec-timer">${formatDuration(ZS.recSec*1000)}</span></span>`:""}
       </div>
       <div class="z-meter" title="${A("مؤشر المايك","Mic meter")}">
@@ -3696,7 +3764,7 @@ function zroom(){
       ${canPresent()?`<button type="button" id="zs" class="z-btn${ZS.menu==="share"||isSharingNow?" on":""}" data-a="zmenu" data-p="share" title="${A("مشاركة شاشة أو ملف","Share screen or file")}">↑</button>`:""}
       ${canPresent()?`<button type="button" id="zrec" class="z-btn${ZS.recording?" rec-on":""}" data-a="zrecord" title="${ZS.recording?A("إيقاف وحفظ التسجيل","Stop & save recording"):A("تسجيل المحاضرة صوت وصورة مع صوت الطلاب","Record full lecture video & audio")}">${ZS.recording?"⏹ REC":"⏺ REC"}</button>`:""}
       <button type="button" class="z-btn${ZS.side==="chat"?" on":""}" data-a="zside" data-p="chat">💬</button>
-      <button type="button" class="z-btn${ZS.side==="people"?" on":""}" data-a="zside" data-p="people">👥 ${totalCount}</button>
+      <button type="button" class="z-btn${ZS.side==="people"?" on":""}" data-a="zside" data-p="people">👥 <span data-live-count>${totalCount}</span></button>
       <button type="button" class="z-btn${ZS.expanded?" on":""}" data-a="zexpand">${ZS.expanded?"🗗":"⛶"}</button>
       <button type="button" class="z-btn${ZS.menu==="more"?" on":""}" data-a="zmenu" data-p="more">•••</button>
       <div class="z-divider"></div>
@@ -3724,7 +3792,7 @@ function vZoom(){
       <div class="z-co-card" style="margin-bottom:10px">
         <div style="font-size:13px;font-weight:800;margin-bottom:6px">🖥 ${A("مسؤولو مشاركة الشاشة والتحكم الكامل بالمحاضرة (حتى 3 أسماء)","Screen-share & full-control presenters (up to 3 names)")}</div>
         <div class="fld" style="margin-bottom:4px">
-          <label>${A("الاسم الأول (إجباري *)","Name 1 (required *)")}<input id="zm-co-1" required placeholder="${A("مثال: د. أحمد","e.g. Dr. Ahmad")}" value="${esc(st.coPresenters[0]||"")}"></label>
+          <label>${A("الاسم الأول (اختياري)","Name 1 (optional)")}<input id="zm-co-1" placeholder="${A("مثال: د. أحمد","e.g. Dr. Ahmad")}" value="${esc(st.coPresenters[0]||"")}"></label>
           <label>${A("الاسم الثاني (اختياري)","Name 2 (optional)")}<input id="zm-co-2" placeholder="${A("اختياري","Optional")}" value="${esc(st.coPresenters[1]||"")}"></label>
           <label>${A("الاسم الثالث (اختياري)","Name 3 (optional)")}<input id="zm-co-3" placeholder="${A("اختياري","Optional")}" value="${esc(st.coPresenters[2]||"")}"></label>
         </div>
@@ -4240,8 +4308,18 @@ const ACT={
   rok:(id,b)=>run(()=>updateDoc(doc(db,"reviews",id),{ok:true}),A("تم النشر","Approved"),b),
   rdel:(id,b)=>run(()=>deleteDoc(doc(db,"reviews",id)),A("تم الحذف","Deleted"),b),
 
+  zunlockaudio:async()=>{
+    if(ZS.sfu?.startAudio){
+      try{await ZS.sfu.startAudio()}catch(e){}
+    }
+    unlockRemoteAudioOnGesture();
+    const btn=$("z-audio-unlock-btn");
+    if(btn)btn.style.display="none";
+    toast("🔊 "+A("تم تفعيل الصوت بنجاح","Audio enabled"));
+  },
   zstart:(_,b)=>run(async()=>{
-    const parsed=parseCoPresenterNames($("zm-co-1")?.value,$("zm-co-2")?.value,$("zm-co-3")?.value);
+    const n1=$("zm-co-1")?.value?.trim()||"";
+    const parsed=n1?parseCoPresenterNames(n1,$("zm-co-2")?.value,$("zm-co-3")?.value):{ok:true,names:[]};
     if(!parsed.ok)throw new Error(parsed.error);
     const ts=Date.now();
     st.coPresenters=parsed.names;
