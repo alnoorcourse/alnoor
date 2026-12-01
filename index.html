@@ -380,7 +380,7 @@ const AD_CLIP={file:null,url:"",duration:6,start:0};
 
 // Live Screen Annotation, Laser, Notes & Floating Note Board State
 const LIVE={
-  drawMode:true,
+  drawMode:false,
   tool:"highlighter",
   color:"#facc15",
   size:5,
@@ -1548,7 +1548,17 @@ async function loadPdfJs(){
   if(pdfjsLibCache)return pdfjsLibCache;
   if(window.pdfjsLib){pdfjsLibCache=window.pdfjsLib;return pdfjsLibCache}
   const mod=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
-  mod.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+  try{
+    const wRes=await fetch("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs");
+    if(wRes.ok){
+      const wBlob=new Blob([await wRes.text()],{type:"application/javascript"});
+      mod.GlobalWorkerOptions.workerSrc=URL.createObjectURL(wBlob);
+    }else{
+      mod.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+    }
+  }catch(e){
+    mod.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+  }
   pdfjsLibCache=mod;
   return pdfjsLibCache;
 }
@@ -1581,7 +1591,7 @@ const ZS={
   hands:{},
   presence:{},
   roomCtrl:{allowMic:1},
-  recording:0,recStartTs:0,recSec:0,recTimer:0,recStream:null,recDispStream:null,recAudioCtx:null,recDest:null,recSources:new Map(),
+  recording:0,recMode:"",recStartTs:0,recSec:0,recTimer:0,recStream:null,recDispStream:null,recCanvas:null,recRaf:0,recAudioCtx:null,recDest:null,recSources:new Map(),
   audioCtx:null,analyser:null,meterRaf:0,presenceTimer:0,frameSyncTimer:0,
   peers:new Map(),
   remoteStreams:new Map(),
@@ -1799,54 +1809,78 @@ async function prefetchPdfPage(pageNum){
   }
 }
 
+let pdfPendingSync=false,pdfRenderToken=0;
 async function renderPdfPageToCanvas(pageNum,shouldSync=false){
-  const canvas=$("z-pdf-canvas");
-  if(!canvas||!ZS.pdfDoc)return;
+  if(!ZS.pdfDoc)return;
   const safePage=Math.max(1,Math.min(ZS.pdfNumPages||1,pageNum||1));
   ZS.pdfPage=safePage;
+  if(shouldSync)pdfPendingSync=true;
   const lbl=$("z-pdf-page-lbl");
   if(lbl)lbl.textContent=`${ZS.pdfPage} / ${ZS.pdfNumPages}`;
 
   const cached=pdfPageCache.get(safePage);
   if(cached){
-    canvas.width=cached.w;
-    canvas.height=cached.h;
-    canvas.getContext("2d").drawImage(cached.bmp,0,0);
+    const canvas=$("z-pdf-canvas");
+    if(canvas){
+      canvas.width=cached.w;
+      canvas.height=cached.h;
+      canvas.getContext("2d").drawImage(cached.bmp,0,0);
+    }
+    const fallbackImg=$("z-pdf-fallback-img");
     if(canPresent()){
-      const imgUrl=cached.dataUrl||canvasToFastSyncedImage(canvas);
-      ZS.pageDataUrl=imgUrl;
-      if(shouldSync)syncStageToCloud({pdfPage:ZS.pdfPage,pdfNumPages:ZS.pdfNumPages,pageDataUrl:ZS.pageDataUrl});
+      const imgUrl=cached.dataUrl||(canvas?canvasToFastSyncedImage(canvas):"");
+      if(imgUrl)ZS.pageDataUrl=imgUrl;
+      if(fallbackImg&&ZS.pageDataUrl)fallbackImg.src=ZS.pageDataUrl;
+      if(shouldSync||pdfPendingSync){
+        pdfPendingSync=false;
+        syncStageToCloud({sharedType:"pdf",sharedUrl:ZS.sharedUrl,pdfPage:ZS.pdfPage,pdfNumPages:ZS.pdfNumPages,pageDataUrl:ZS.pageDataUrl});
+      }
     }
     prefetchPdfPage(safePage+1);
     prefetchPdfPage(safePage-1);
     return;
   }
 
-  if(ZS.pdfRendering)return;
+  const token=++pdfRenderToken;
   ZS.pdfRendering=true;
   try{
     const page=await ZS.pdfDoc.getPage(safePage);
+    if(token!==pdfRenderToken)return;
     const viewport=page.getViewport({scale:1.5});
-    const ctx=canvas.getContext("2d");
-    canvas.width=Math.round(viewport.width);
-    canvas.height=Math.round(viewport.height);
-    await page.render({canvasContext:ctx,viewport}).promise;
-    const dataUrl=canPresent()?canvasToFastSyncedImage(canvas):"";
+    const off=document.createElement("canvas");
+    off.width=Math.round(viewport.width);
+    off.height=Math.round(viewport.height);
+    await page.render({canvasContext:off.getContext("2d"),viewport}).promise;
+    if(token!==pdfRenderToken)return;
+
+    const liveCanvas=$("z-pdf-canvas");
+    if(liveCanvas){
+      liveCanvas.width=off.width;
+      liveCanvas.height=off.height;
+      liveCanvas.getContext("2d").drawImage(off,0,0);
+    }
+    const dataUrl=canPresent()?canvasToFastSyncedImage(off):"";
+    if(dataUrl){
+      ZS.pageDataUrl=dataUrl;
+      const fallbackImg=$("z-pdf-fallback-img");
+      if(fallbackImg)fallbackImg.src=dataUrl;
+    }
     if(typeof createImageBitmap==="function"){
-      createImageBitmap(canvas).then(bmp=>{
-        pdfPageCache.set(safePage,{w:canvas.width,h:canvas.height,bmp,dataUrl});
+      createImageBitmap(off).then(bmp=>{
+        pdfPageCache.set(safePage,{w:off.width,h:off.height,bmp,dataUrl});
       }).catch(()=>{});
     }
-    if(canPresent()){
-      ZS.pageDataUrl=dataUrl;
-      if(shouldSync)syncStageToCloud({pdfPage:ZS.pdfPage,pdfNumPages:ZS.pdfNumPages,pageDataUrl:ZS.pageDataUrl});
+    if(canPresent()&&(shouldSync||pdfPendingSync)){
+      pdfPendingSync=false;
+      syncStageToCloud({sharedType:"pdf",sharedUrl:ZS.sharedUrl,pdfPage:ZS.pdfPage,pdfNumPages:ZS.pdfNumPages,pageDataUrl:ZS.pageDataUrl});
     }
     prefetchPdfPage(safePage+1);
     prefetchPdfPage(safePage-1);
   }catch(e){
-    console.error(e);
+    console.error("PDF render error:",e);
+    toast("⚠️ "+A("حدث خطأ أثناء عرض صفحة PDF","Error rendering PDF page"));
   }finally{
-    ZS.pdfRendering=false;
+    if(token===pdfRenderToken)ZS.pdfRendering=false;
   }
 }
 
@@ -2111,9 +2145,179 @@ function refreshRecordingAudioMix(){
   }
 }
 
+const recImgCache=new Map();
+function getCachedRecImg(src){
+  if(!src)return null;
+  let entry=recImgCache.get(src);
+  if(!entry){
+    const im=new Image();
+    im.crossOrigin="anonymous";
+    im.src=src;
+    entry={im,loaded:false};
+    im.onload=()=>{entry.loaded=true};
+    recImgCache.set(src,entry);
+    if(recImgCache.size>8){
+      const firstKey=recImgCache.keys().next().value;
+      recImgCache.delete(firstKey);
+    }
+  }
+  return entry.loaded&&entry.im.naturalWidth>0?entry.im:null;
+}
+
+function drawAspectFit(ctx,source,sw,sh,dx,dy,dw,dh){
+  if(!source||!sw||!sh)return;
+  const scale=Math.min(dw/sw,dh/sh);
+  const w=sw*scale,h=sh*scale;
+  const x=dx+(dw-w)/2,y=dy+(dh-h)/2;
+  ctx.drawImage(source,x,y,w,h);
+}
+
+function renderStageCompositeFrame(canvas){
+  if(!canvas)return;
+  const W=canvas.width,H=canvas.height;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#0B1114";
+  ctx.fillRect(0,0,W,H);
+
+  const pad=16,topH=44;
+  const stageX=pad,stageY=topH+8,stageW=W-pad*2,stageH=H-topH-pad*2;
+
+  // Draw active visual content on stage
+  let drewMain=false;
+  const scrVid=$("zsv")||$("z-remote-screen-vid");
+  if(scrVid&&scrVid.readyState>=2&&scrVid.videoWidth>0){
+    drawAspectFit(ctx,scrVid,scrVid.videoWidth,scrVid.videoHeight,stageX,stageY,stageW,stageH);
+    drewMain=true;
+  }
+  if(!drewMain&&ZS.sharedType==="pdf"){
+    const pdfCan=$("z-pdf-canvas");
+    if(pdfCan&&pdfCan.width>0&&pdfCan.height>0){
+      drawAspectFit(ctx,pdfCan,pdfCan.width,pdfCan.height,stageX,stageY,stageW,stageH);
+      drewMain=true;
+    }else if(ZS.pageDataUrl){
+      const im=getCachedRecImg(ZS.pageDataUrl);
+      if(im){drawAspectFit(ctx,im,im.naturalWidth,im.naturalHeight,stageX,stageY,stageW,stageH);drewMain=true}
+    }
+  }
+  if(!drewMain&&ZS.sharedType==="pptx"){
+    const pptCan=$("z-pptx-canvas");
+    if(pptCan&&pptCan.width>0&&pptCan.height>0){
+      drawAspectFit(ctx,pptCan,pptCan.width,pptCan.height,stageX,stageY,stageW,stageH);
+      drewMain=true;
+    }else if(ZS.pageDataUrl){
+      const im=getCachedRecImg(ZS.pageDataUrl);
+      if(im){drawAspectFit(ctx,im,im.naturalWidth,im.naturalHeight,stageX,stageY,stageW,stageH);drewMain=true}
+    }
+  }
+  if(!drewMain&&ZS.sharedImg){
+    const im=getCachedRecImg(ZS.sharedImg);
+    if(im){drawAspectFit(ctx,im,im.naturalWidth,im.naturalHeight,stageX,stageY,stageW,stageH);drewMain=true}
+  }
+  if(!drewMain&&ZS.sharedVid){
+    const vidEl=ZS.vidEl||$("z-shared-vid")||$("z-remote-screen-vid");
+    if(vidEl&&vidEl.readyState>=2&&vidEl.videoWidth>0){
+      drawAspectFit(ctx,vidEl,vidEl.videoWidth,vidEl.videoHeight,stageX,stageY,stageW,stageH);
+      drewMain=true;
+    }
+  }
+  if(!drewMain&&ZS.liveFrameUrl){
+    const im=getCachedRecImg(ZS.liveFrameUrl);
+    if(im){drawAspectFit(ctx,im,im.naturalWidth,im.naturalHeight,stageX,stageY,stageW,stageH);drewMain=true}
+  }
+  if(!drewMain&&ZS.sharedType==="text"&&ZS.textContent){
+    ctx.fillStyle="#151924";
+    ctx.fillRect(stageX,stageY,stageW,stageH);
+    ctx.fillStyle="#f1f5f9";
+    ctx.font="24px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.textAlign="right";
+    const lines=ZS.textContent.split("\n").slice(0,16);
+    lines.forEach((ln,idx)=>ctx.fillText(ln.slice(0,80),W-40,stageY+46+idx*34));
+    drewMain=true;
+  }
+
+  // Camera feed (full stage if nothing else shared, or PiP corner if content is shared)
+  const camVid=$("zv");
+  if(camVid&&camVid.readyState>=2&&camVid.videoWidth>0){
+    if(!drewMain){
+      drawAspectFit(ctx,camVid,camVid.videoWidth,camVid.videoHeight,stageX,stageY,stageW,stageH);
+      drewMain=true;
+    }else{
+      const pipW=220,pipH=132;
+      const pipX=W-pipW-24,pipY=H-pipH-24;
+      ctx.fillStyle="#090a0d";
+      ctx.fillRect(pipX-3,pipY-3,pipW+6,pipH+6);
+      drawAspectFit(ctx,camVid,camVid.videoWidth,camVid.videoHeight,pipX,pipY,pipW,pipH);
+      ctx.strokeStyle="#6BA6A8";
+      ctx.lineWidth=2;
+      ctx.strokeRect(pipX-3,pipY-3,pipW+6,pipH+6);
+    }
+  }
+
+  if(!drewMain){
+    ctx.fillStyle="#162426";
+    ctx.beginPath();
+    ctx.arc(W/2,H/2-18,46,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle="#ffffff";
+    ctx.font="bold 28px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.textAlign="center";
+    ctx.fillText("✚ منصة النور — بث مباشر",W/2,H/2+60);
+    ctx.fillStyle="#94a3b8";
+    ctx.font="20px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.fillText(st.zoom?.title||"ZOOM ALNOOR",W/2,H/2+96);
+  }
+
+  // Composite live annotations overlay + laser
+  const annCan=$("z-live-overlay");
+  if(annCan&&annCan.width>0&&annCan.height>0){
+    ctx.drawImage(annCan,stageX,stageY,stageW,stageH);
+  }
+  if(LIVE.laser&&LIVE.laser.active){
+    const lx=stageX+LIVE.laser.x*stageW;
+    const ly=stageY+LIVE.laser.y*stageH;
+    ctx.save();
+    ctx.fillStyle="#ef4444";
+    ctx.shadowColor="#ef4444";
+    ctx.shadowBlur=16;
+    ctx.beginPath();
+    ctx.arc(lx,ly,9,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Composite floating whiteboard if open
+  if(LIVE.boardOpen&&!LIVE.boardMinimized){
+    const bCan=$("z-board-canvas");
+    if(bCan&&bCan.width>0&&bCan.height>0){
+      const bw=Math.round(W*0.36),bh=Math.round(H*0.38);
+      const bx=W-bw-24,by=topH+18;
+      ctx.fillStyle=LIVE.boardDark?"#101520":"#ffffff";
+      ctx.fillRect(bx,by,bw,bh);
+      ctx.drawImage(bCan,bx,by,bw,bh);
+      ctx.strokeStyle="#6BA6A8";
+      ctx.lineWidth=3;
+      ctx.strokeRect(bx,by,bw,bh);
+    }
+  }
+
+  // Top status bar
+  ctx.fillStyle="rgba(15,23,42,0.88)";
+  ctx.fillRect(0,0,W,topH);
+  ctx.fillStyle="#ef4444";
+  ctx.beginPath();
+  ctx.arc(24,topH/2,7,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#ffffff";
+  ctx.font="bold 18px 'IBM Plex Sans Arabic', sans-serif";
+  ctx.textAlign="left";
+  ctx.fillText(`REC ${formatDuration(ZS.recSec*1000)}  |  ZOOM ALNOOR`,42,28);
+}
+
 function stopFullLectureRecording(silent=false){
   clearInterval(ZS.recTimer);
   ZS.recTimer=0;
+  cancelAnimationFrame(ZS.recRaf);
+  ZS.recRaf=0;
   if(ZS.rec&&ZS.rec.state!=="inactive"){
     try{ZS.rec.stop()}catch(e){}
   }
@@ -2122,6 +2326,7 @@ function stopFullLectureRecording(silent=false){
   ZS.recDispStream=null;
   ZS.recStream?.getTracks().forEach(t=>t.stop());
   ZS.recStream=null;
+  ZS.recCanvas=null;
   ZS.recSources.forEach(entry=>{try{entry.src.disconnect()}catch(e){}});
   ZS.recSources.clear();
   if(ZS.recAudioCtx){
@@ -2130,6 +2335,7 @@ function stopFullLectureRecording(silent=false){
   }
   ZS.recDest=null;
   ZS.recording=0;
+  ZS.recMode="";
   ZS.recStartTs=0;
   ZS.recSec=0;
   if(!silent&&route()==="zoom-alnoor")draw();
@@ -2141,53 +2347,97 @@ async function startFullLectureRecording(){
     stopFullLectureRecording(false);
     return;
   }
-  if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){
-    return toast("⚠️ "+A("متصفحك لا يدعم تسجيل الشاشة مباشرة، استخدم Chrome أو Edge على الكمبيوتر","Browser does not support direct screen recording; use Chrome or Edge"));
-  }
   try{
-    toast("🔴 "+A("اختر الشاشة أو التبويب وفعّل «مشاركة الصوت» لتسجيل المحاضرة كاملة بالصوت والصورة","Select screen/tab and enable Share audio to record full video & audio"));
-    const dispStream=await navigator.mediaDevices.getDisplayMedia({
-      video:{displaySurface:"monitor",frameRate:{ideal:30,max:30}},
-      audio:true,
-      selfBrowserSurface:"include",
-      systemAudio:"include"
-    });
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
     const actx=new AudioCtx();
     if(actx.state==="suspended")await actx.resume();
     const dest=actx.createMediaStreamDestination();
-    // Silent oscillator keeps audio track alive even during pauses
     const silentOsc=actx.createOscillator();
     const silentGain=actx.createGain();
     silentGain.gain.value=0.00001;
     silentOsc.connect(silentGain).connect(dest);
     silentOsc.start();
 
+    let dispStream=null;
+    let mode="stage";
+
+    // Try native display capture if available on desktop browsers
+    if(navigator.mediaDevices?.getDisplayMedia){
+      try{
+        toast("🔴 "+A("اختر الشاشة أو التبويب لتسجيل المحاضرة كاملة بالصوت والصورة","Select screen or tab to record full video & audio"));
+        dispStream=await navigator.mediaDevices.getDisplayMedia({
+          video:{displaySurface:"monitor",frameRate:{ideal:30,max:30}},
+          audio:true,
+          selfBrowserSurface:"include",
+          systemAudio:"include"
+        });
+        mode="display";
+      }catch(dispErr){
+        if(dispErr?.name==="NotAllowedError"||dispErr?.name==="AbortError"){
+          try{silentOsc.stop()}catch(e){}
+          try{actx.close()}catch(e){}
+          return;
+        }
+        dispStream=null;
+        mode="stage";
+      }
+    }
+
     ZS.recDispStream=dispStream;
     ZS.recAudioCtx=actx;
     ZS.recDest=dest;
     ZS.recording=1;
+    ZS.recMode=mode;
     ZS.recStartTs=Date.now();
     ZS.recSec=0;
     ZS.ch=[];
 
     refreshRecordingAudioMix();
 
+    let videoTracks=[];
+    if(dispStream&&dispStream.getVideoTracks().length){
+      videoTracks=dispStream.getVideoTracks();
+      videoTracks[0].onended=()=>{
+        if(ZS.recording)stopFullLectureRecording(false);
+      };
+    }else{
+      // Universal Stage Compositor (works on Android, iPhone/iPad, and all browsers!)
+      const recCanvas=document.createElement("canvas");
+      recCanvas.width=1280;
+      recCanvas.height=720;
+      ZS.recCanvas=recCanvas;
+      renderStageCompositeFrame(recCanvas);
+      const drawLoop=()=>{
+        if(!ZS.recording||!ZS.recCanvas)return;
+        renderStageCompositeFrame(ZS.recCanvas);
+        ZS.recRaf=requestAnimationFrame(drawLoop);
+      };
+      ZS.recRaf=requestAnimationFrame(drawLoop);
+      if(recCanvas.captureStream){
+        const cStream=recCanvas.captureStream(24);
+        videoTracks=cStream.getVideoTracks();
+      }
+    }
+
     const combinedTracks=[
-      ...dispStream.getVideoTracks(),
+      ...videoTracks,
       ...dest.stream.getAudioTracks()
     ];
     const combinedStream=new MediaStream(combinedTracks);
     ZS.recStream=combinedStream;
 
-    const mime=[
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
-      "video/webm",
-      "video/mp4"
-    ].find(m=>MediaRecorder.isTypeSupported?.(m))||"";
+    if(!window.MediaRecorder){
+      stopFullLectureRecording(true);
+      return toast("⚠️ "+A("المتصفح لا يدعم حفظ ملفات التسجيل","Browser does not support MediaRecorder"));
+    }
 
-    const recorder=new MediaRecorder(combinedStream,mime?{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000});
+    const hasVideo=videoTracks.length>0;
+    const mimeCandidates=hasVideo
+      ?["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]
+      :["audio/mp4","audio/webm;codecs=opus","audio/webm"];
+    const mime=mimeCandidates.find(m=>MediaRecorder.isTypeSupported?.(m))||"";
+
+    const recorder=new MediaRecorder(combinedStream,mime?{mimeType:mime,videoBitsPerSecond:2200000,audioBitsPerSecond:128000}:{});
     ZS.rec=recorder;
 
     recorder.ondataavailable=ev=>{
@@ -2199,24 +2449,21 @@ async function startFullLectureRecording(){
       const chunks=ZS.ch.slice();
       ZS.ch=[];
       if(chunks.length){
-        const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
+        const outType=recorder.mimeType||(hasVideo?"video/webm":"audio/webm");
+        const blob=new Blob(chunks,{type:outType});
         const url=URL.createObjectURL(blob);
         const a=document.createElement("a");
         const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
-        const ext=(recorder.mimeType||"").includes("mp4")?"mp4":"webm";
+        const ext=outType.includes("mp4")?(hasVideo?"mp4":"m4a"):(hasVideo?"webm":"ogg");
         a.href=url;
         a.download=`AlNoor-Lecture-${stamp}.${ext}`;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),15000);
-        toast("✅ "+A("تم حفظ تسجيل المحاضرة (صوت وصورة مع أصوات الطلاب) على جهازك!","Full lecture recording (video + host & students audio) saved to your device!"));
+        setTimeout(()=>URL.revokeObjectURL(url),20000);
+        toast("✅ "+A("تم حفظ تسجيل المحاضرة على جهازك بنجاح!","Lecture recording saved to your device!"));
       }
       stopFullLectureRecording(false);
-    };
-
-    dispStream.getVideoTracks()[0].onended=()=>{
-      if(ZS.recording)stopFullLectureRecording(false);
     };
 
     recorder.start(1000);
@@ -2228,7 +2475,10 @@ async function startFullLectureRecording(){
       if(lbl)lbl.textContent=formatDuration(ZS.recSec*1000);
     },1000);
 
-    toast("🔴 "+A("بدأ التسجيل المباشر (شاشة + صوتك + صوت الطلاب)","Live recording started (screen + your voice + students' audio)"));
+    toast("🔴 "+A(
+      mode==="display"?"بدأ تسجيل الشاشة الكاملة مع الصوت":"بدأ تسجيل المحاضرة المباشر (الشرائح + الرسم + صوتك وصوت الطلاب)",
+      mode==="display"?"Full screen & audio recording started":"Live stage recording started (slides + annotations + host & student audio)"
+    ));
     draw();
   }catch(err){
     console.error("Recording error:",err);
@@ -3336,26 +3586,31 @@ function zroom(){
     }else if(ZS.sharedType==="pdf"){
       if(canPresent()&&ZS.pdfDoc){
         mainTile=`<div class="z-tile main-share fill-stage${overrideTileCls}">${stageOwnerBadge}<div class="z-doc-box">
-          <div class="z-doc-toolbar">
-            <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zpdfprev">◀</button>
+          <div class="z-doc-toolbar" style="position:relative;z-index:25">
+            <button type="button" class="z-btn" style="height:32px;padding:0 12px" data-a="zpdfprev">◀</button>
             <span class="z-pill" id="z-pdf-page-lbl">${ZS.pdfPage} / ${ZS.pdfNumPages}</span>
-            <button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zpdfnext">▶</button>
+            <button type="button" class="z-btn" style="height:32px;padding:0 12px" data-a="zpdfnext">▶</button>
+            <button type="button" class="z-btn off" style="height:32px;padding:0 10px;font-size:12px" data-a="zclearshare">✕ ${A("إغلاق","Close")}</button>
           </div>
-          <div class="z-pdf-wrap"><canvas id="z-pdf-canvas"></canvas></div>
+          <div class="z-pdf-wrap">
+            <canvas id="z-pdf-canvas"></canvas>
+            <img id="z-pdf-fallback-img" class="z-shared-page-img" src="${esc(ZS.pageDataUrl||"")}" style="${ZS.pageDataUrl?"display:none":"display:none"}" alt="">
+          </div>
         </div></div>`;
       }else{
         mainTile=`<div class="z-tile main-share fill-stage${overrideTileCls}">${stageOwnerBadge}<div class="z-doc-box">
           <div class="z-doc-toolbar"><span class="z-pill">📕 ${ZS.pdfPage} / ${ZS.pdfNumPages}</span></div>
-          <div class="z-pdf-wrap">${ZS.pageDataUrl?`<img class="z-shared-page-img" src="${esc(ZS.pageDataUrl)}" alt="">`:`<p class="sub">⏳</p>`}</div>
+          <div class="z-pdf-wrap">${ZS.pageDataUrl?`<img class="z-shared-page-img" src="${esc(ZS.pageDataUrl)}" alt="">`:`<p class="sub">⏳ ${A("جارٍ تحميل الصفحة...","Loading page...")}</p>`}</div>
         </div></div>`;
       }
     }else if(ZS.sharedType==="pptx"){
       const cur=ZS.slides[(ZS.slideIdx||1)-1]||{index:1,text:""};
       mainTile=`<div class="z-tile main-share fill-stage${overrideTileCls}">${stageOwnerBadge}<div class="z-doc-box">
-        <div class="z-doc-toolbar">
-          ${canPresent()?`<button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zslideprev">◀</button>`:""}
+        <div class="z-doc-toolbar" style="position:relative;z-index:25">
+          ${canPresent()?`<button type="button" class="z-btn" style="height:32px;padding:0 12px" data-a="zslideprev">◀</button>`:""}
           <span class="z-pill">📊 ${ZS.slideIdx} / ${Math.max(1,ZS.slides.length)}</span>
-          ${canPresent()?`<button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zslidenext">▶</button>`:""}
+          ${canPresent()?`<button type="button" class="z-btn" style="height:32px;padding:0 12px" data-a="zslidenext">▶</button>`:""}
+          ${canPresent()?`<button type="button" class="z-btn off" style="height:32px;padding:0 10px;font-size:12px" data-a="zclearshare">✕ ${A("إغلاق","Close")}</button>`:""}
         </div>
         <div class="z-pdf-wrap">
           ${canPresent()
@@ -3760,10 +4015,16 @@ async function handleSharedMediaFile(file){
 
   if(mime==="application/pdf"||/\.pdf$/i.test(name)){
     try{
-      toast("⏳");
+      toast("⏳ "+A("جارٍ فتح ملف PDF...","Opening PDF..."));
       const pdfjs=await loadPdfJs();
       const buf=await file.arrayBuffer();
-      const docPdf=await pdfjs.getDocument({data:buf}).promise;
+      let docPdf;
+      try{
+        docPdf=await pdfjs.getDocument({data:buf.slice(0)}).promise;
+      }catch(workerErr){
+        console.warn("PDF worker fallback:",workerErr);
+        docPdf=await pdfjs.getDocument({data:buf,disableWorker:true}).promise;
+      }
       ZS.pdfDoc=docPdf;
       ZS.pdfNumPages=docPdf.numPages||1;
       ZS.pdfPage=1;
@@ -3773,9 +4034,10 @@ async function handleSharedMediaFile(file){
       ZS.menu=null;
       draw();
       await renderPdfPageToCanvas(1,true);
+      toast("✅ "+A("تمت مشاركة ملف PDF للجميع","PDF shared with everyone"));
     }catch(err){
       console.error(err);
-      toast("⚠️ "+A("تعذر فتح PDF","Cannot open PDF"));
+      toast("⚠️ "+A("تعذر فتح PDF: ","Cannot open PDF: ")+(err?.message||""));
     }
     return;
   }
@@ -4349,7 +4611,13 @@ const ACT={
         draw();
       }else{
         if(!navigator.mediaDevices?.getDisplayMedia){
-          toast("⚠️ "+A("مشاركة الشاشة الحية غير مدعومة في هذا المتصفح، يمكنك مشاركة PDF أو PowerPoint أو صورة أو فيديو بدلاً منها","Live screen share is unsupported in this browser; share PDF, PowerPoint, photo, or video instead"));
+          toast("📱 "+A("متصفح الهاتف لا يدعم التقاط شاشة النظام مباشرة — اختر PDF أو PowerPoint أو صورة أو فيديو لعرضه فوراً للجميع","Mobile browser restricts system screen capture — pick a PDF, PowerPoint, photo, or video to share live"));
+          const fi=$("z-media-file");
+          if(fi){
+            fi.accept=".pdf,application/pdf,.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,video/*,*/*";
+            fi.value="";
+            fi.click();
+          }
           return;
         }
         clearSharedMedia(false);
