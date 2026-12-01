@@ -293,6 +293,18 @@ button,a,[role="button"]{touch-action:manipulation}
 .onboard-count{font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
 @media(max-width:420px){.onboard-body{padding:18px 20px 8px}.onboard-body h2{font-size:26px}.onboard-foot{padding:14px 20px 18px;gap:8px}.onboard-foot .btn{min-width:80px;padding-inline:10px}.onboard-count{white-space:nowrap;font-size:11px}.onboard-art{margin-inline:20px;padding:16px}.onboard-art svg{height:24px}.onboard-head{padding-inline:20px}#onboard-help{font-size:12px}}
 @media(max-width:600px){.z-wrap{border-radius:12px}.z-health-strip{padding:8px}.z-side{width:min(320px,88vw)}.z-dock{gap:6px}.z-btn{min-width:34px}}
+
+@keyframes recPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.18)}}
+.z-rec-pill{background:rgba(220,38,38,.22);border:1.5px solid #ef4444;color:#fecaca;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.z-rec-pill i{width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;animation:recPulse 1.1s infinite}
+.z-btn.rec-on{background:#dc2626!important;border-color:#fca5a5!important;color:#fff!important;box-shadow:0 0 12px rgba(239,68,68,.55)}
+.z-doc-box{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:hidden}
+.z-pdf-wrap{width:100%;flex:1;min-height:260px;overflow:auto;background:#111318;border:1px solid #383c49;border-radius:12px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+#z-pdf-canvas,.z-shared-page-img{max-width:100%;width:auto;height:auto;max-height:74svh;border-radius:6px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);object-fit:contain;display:block}
+.z-wrap.expanded #z-pdf-canvas,.z-wrap.expanded .z-shared-page-img{max-height:84svh}
+.z-pptx-canvas{max-width:100%;max-height:70svh;width:auto;height:auto;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(0,0,0,.5);object-fit:contain;display:block}
+.z-wrap.expanded .z-pptx-canvas{max-height:82svh}
+
 </style>
 </head>
 <body>
@@ -1569,6 +1581,7 @@ const ZS={
   hands:{},
   presence:{},
   roomCtrl:{allowMic:1},
+  recording:0,recStartTs:0,recSec:0,recTimer:0,recStream:null,recDispStream:null,recAudioCtx:null,recDest:null,recSources:new Map(),
   audioCtx:null,analyser:null,meterRaf:0,presenceTimer:0,frameSyncTimer:0,
   peers:new Map(),
   remoteStreams:new Map(),
@@ -1837,6 +1850,83 @@ async function renderPdfPageToCanvas(pageNum,shouldSync=false){
   }
 }
 
+
+function renderPptxSlideToCanvas(slideObj, totalSlides){
+  const canvas=$("z-pptx-canvas");
+  if(!canvas||!slideObj)return"";
+  const w=1280,h=720;
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext("2d");
+  // Clean modern slide background
+  const grad=ctx.createLinearGradient(0,0,w,h);
+  grad.addColorStop(0,"#ffffff");
+  grad.addColorStop(1,"#f1f7f8");
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,w,h);
+  // Top brand accent bar
+  ctx.fillStyle="#6BA6A8";
+  ctx.fillRect(0,0,w,14);
+  ctx.fillStyle="#E53935";
+  ctx.fillRect(0,0,220,14);
+  // Slide badge
+  ctx.fillStyle="#1E1E1E";
+  ctx.font="bold 22px 'IBM Plex Sans Arabic', sans-serif";
+  ctx.textAlign="right";
+  ctx.fillText(`شريحة ${slideObj.index||1} / ${totalSlides||1}`,w-48,54);
+
+  const lines=String(slideObj.text||"").split("\n").filter(Boolean);
+  const title=lines[0]||"";
+  const bodyLines=lines.slice(1);
+
+  // Draw title
+  ctx.fillStyle="#0f172a";
+  ctx.font="bold 40px 'IBM Plex Sans Arabic', sans-serif";
+  const isAr=/[\u0600-\u06FF]/.test(title||bodyLines.join(" "));
+  ctx.textAlign=isAr?"right":"left";
+  ctx.direction=isAr?"rtl":"ltr";
+  const startX=isAr?w-64:64;
+  const maxW=w-128;
+
+  const wrapText=(txt,x,y,maxWidth,lineHeight,maxLines)=>{
+    const words=txt.split(/\s+/);
+    let line="",curY=y,drawn=0;
+    for(let n=0;n<words.length;n++){
+      const test=line?line+" "+words[n]:words[n];
+      if(ctx.measureText(test).width>maxWidth&&line){
+        ctx.fillText(line,x,curY);
+        line=words[n];
+        curY+=lineHeight;
+        drawn++;
+        if(drawn>=maxLines)return curY;
+      }else{
+        line=test;
+      }
+    }
+    if(line&&drawn<maxLines){
+      ctx.fillText(line,x,curY);
+      curY+=lineHeight;
+    }
+    return curY;
+  };
+
+  let curY=120;
+  if(title){
+    curY=wrapText(title,startX,curY,maxW,52,3)+18;
+    ctx.strokeStyle="#cbd5e1";
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(64,curY-10);ctx.lineTo(w-64,curY-10);ctx.stroke();
+    curY+=24;
+  }
+
+  ctx.fillStyle="#1e293b";
+  ctx.font="500 28px 'IBM Plex Sans Arabic', sans-serif";
+  for(const bl of bodyLines){
+    if(curY>h-60)break;
+    curY=wrapText("• "+bl,startX,curY,maxW,40,4)+10;
+  }
+  return canvasToFastSyncedImage(canvas,480000,1280,0.8);
+}
+
 async function parsePptxSlides(file){
   const JSZip=await loadJsZip();
   const zip=await JSZip.loadAsync(await file.arrayBuffer());
@@ -1941,6 +2031,7 @@ async function applyTracks(c){
   }));
 }
 async function syncTracksToPeers(){
+  refreshRecordingAudioMix();
   if(useSFU()){await syncSfuTracks();return}
   await Promise.all([...ZS.peers.values()].map(applyTracks));
   if(ZS.joined)touchPresence(true);
@@ -1965,7 +2056,189 @@ function syncAudioElements(){
     });
   });
   [...h.children].forEach(el=>{if(!want.has(el.dataset.k))el.remove()});
+  refreshRecordingAudioMix();
 }
+
+function refreshRecordingAudioMix(){
+  if(!ZS.recording||!ZS.recAudioCtx||!ZS.recDest)return;
+  const ctx=ZS.recAudioCtx;
+  if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+  const desired=new Map();
+  // Local host/presenter microphone
+  if(ZS.micStream){
+    const t=ZS.micStream.getAudioTracks().find(x=>x.readyState==="live");
+    if(t)desired.set("local_mic",new MediaStream([t]));
+  }
+  // Screen share system/tab audio
+  if(ZS.scr){
+    const t=ZS.scr.getAudioTracks().find(x=>x.readyState==="live");
+    if(t)desired.set("local_scr",new MediaStream([t]));
+  }
+  // Shared video file audio
+  if(ZS.vidShareStream){
+    const t=ZS.vidShareStream.getAudioTracks().find(x=>x.readyState==="live");
+    if(t)desired.set("local_vid",new MediaStream([t]));
+  }
+  // Display capture system audio from the recorder itself
+  if(ZS.recDispStream){
+    const t=ZS.recDispStream.getAudioTracks().find(x=>x.readyState==="live");
+    if(t)desired.set("rec_disp",new MediaStream([t]));
+  }
+  // All remote students & co-presenters audio (mic + sys)
+  ZS.remoteStreams.forEach((info,uid)=>{
+    ["mic","sys"].forEach(role=>{
+      const s=info.streams?.[role];
+      const t=s?.getAudioTracks().find(x=>x.readyState==="live");
+      if(t)desired.set(`remote_${uid}_${role}`,new MediaStream([t]));
+    });
+  });
+  // Disconnect stale sources
+  for(const [k,entry] of ZS.recSources.entries()){
+    if(!desired.has(k)){
+      try{entry.src.disconnect()}catch(e){}
+      ZS.recSources.delete(k);
+    }
+  }
+  // Connect new audio sources into the mixed recording destination
+  for(const [k,stream] of desired.entries()){
+    if(!ZS.recSources.has(k)){
+      try{
+        const src=ctx.createMediaStreamSource(stream);
+        src.connect(ZS.recDest);
+        ZS.recSources.set(k,{src,stream});
+      }catch(e){}
+    }
+  }
+}
+
+function stopFullLectureRecording(silent=false){
+  clearInterval(ZS.recTimer);
+  ZS.recTimer=0;
+  if(ZS.rec&&ZS.rec.state!=="inactive"){
+    try{ZS.rec.stop()}catch(e){}
+  }
+  ZS.rec=null;
+  ZS.recDispStream?.getTracks().forEach(t=>t.stop());
+  ZS.recDispStream=null;
+  ZS.recStream?.getTracks().forEach(t=>t.stop());
+  ZS.recStream=null;
+  ZS.recSources.forEach(entry=>{try{entry.src.disconnect()}catch(e){}});
+  ZS.recSources.clear();
+  if(ZS.recAudioCtx){
+    try{ZS.recAudioCtx.close()}catch(e){}
+    ZS.recAudioCtx=null;
+  }
+  ZS.recDest=null;
+  ZS.recording=0;
+  ZS.recStartTs=0;
+  ZS.recSec=0;
+  if(!silent&&route()==="zoom-alnoor")draw();
+}
+
+async function startFullLectureRecording(){
+  if(!canPresent())return toast(A("التسجيل متاح للإدارة ومسؤول المحاضرة","Recording is available for host and presenter"));
+  if(ZS.recording){
+    stopFullLectureRecording(false);
+    return;
+  }
+  if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){
+    return toast("⚠️ "+A("متصفحك لا يدعم تسجيل الشاشة مباشرة، استخدم Chrome أو Edge على الكمبيوتر","Browser does not support direct screen recording; use Chrome or Edge"));
+  }
+  try{
+    toast("🔴 "+A("اختر الشاشة أو التبويب وفعّل «مشاركة الصوت» لتسجيل المحاضرة كاملة بالصوت والصورة","Select screen/tab and enable Share audio to record full video & audio"));
+    const dispStream=await navigator.mediaDevices.getDisplayMedia({
+      video:{displaySurface:"monitor",frameRate:{ideal:30,max:30}},
+      audio:true,
+      selfBrowserSurface:"include",
+      systemAudio:"include"
+    });
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    const actx=new AudioCtx();
+    if(actx.state==="suspended")await actx.resume();
+    const dest=actx.createMediaStreamDestination();
+    // Silent oscillator keeps audio track alive even during pauses
+    const silentOsc=actx.createOscillator();
+    const silentGain=actx.createGain();
+    silentGain.gain.value=0.00001;
+    silentOsc.connect(silentGain).connect(dest);
+    silentOsc.start();
+
+    ZS.recDispStream=dispStream;
+    ZS.recAudioCtx=actx;
+    ZS.recDest=dest;
+    ZS.recording=1;
+    ZS.recStartTs=Date.now();
+    ZS.recSec=0;
+    ZS.ch=[];
+
+    refreshRecordingAudioMix();
+
+    const combinedTracks=[
+      ...dispStream.getVideoTracks(),
+      ...dest.stream.getAudioTracks()
+    ];
+    const combinedStream=new MediaStream(combinedTracks);
+    ZS.recStream=combinedStream;
+
+    const mime=[
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+      "video/mp4"
+    ].find(m=>MediaRecorder.isTypeSupported?.(m))||"";
+
+    const recorder=new MediaRecorder(combinedStream,mime?{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000});
+    ZS.rec=recorder;
+
+    recorder.ondataavailable=ev=>{
+      if(ev.data&&ev.data.size>0)ZS.ch.push(ev.data);
+    };
+
+    recorder.onstop=()=>{
+      try{silentOsc.stop()}catch(e){}
+      const chunks=ZS.ch.slice();
+      ZS.ch=[];
+      if(chunks.length){
+        const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement("a");
+        const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+        const ext=(recorder.mimeType||"").includes("mp4")?"mp4":"webm";
+        a.href=url;
+        a.download=`AlNoor-Lecture-${stamp}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),15000);
+        toast("✅ "+A("تم حفظ تسجيل المحاضرة (صوت وصورة مع أصوات الطلاب) على جهازك!","Full lecture recording (video + host & students audio) saved to your device!"));
+      }
+      stopFullLectureRecording(false);
+    };
+
+    dispStream.getVideoTracks()[0].onended=()=>{
+      if(ZS.recording)stopFullLectureRecording(false);
+    };
+
+    recorder.start(1000);
+    ZS.recTimer=setInterval(()=>{
+      if(!ZS.recording)return;
+      ZS.recSec=Math.floor((Date.now()-ZS.recStartTs)/1000);
+      refreshRecordingAudioMix();
+      const lbl=$("z-rec-timer");
+      if(lbl)lbl.textContent=formatDuration(ZS.recSec*1000);
+    },1000);
+
+    toast("🔴 "+A("بدأ التسجيل المباشر (شاشة + صوتك + صوت الطلاب)","Live recording started (screen + your voice + students' audio)"));
+    draw();
+  }catch(err){
+    console.error("Recording error:",err);
+    stopFullLectureRecording(true);
+    if(err?.name!=="AbortError"&&err?.name!=="NotAllowedError"){
+      toast("⚠️ "+A("تعذر بدء التسجيل: ","Could not start recording: ")+(err?.message||""));
+    }
+  }
+}
+
 function unlockRemoteAudioOnGesture(){
   if(ZS.audioCtx&&ZS.audioCtx.state==="suspended")ZS.audioCtx.resume().catch(()=>{});
   syncAudioElements();
@@ -2603,13 +2876,16 @@ function startZoomRealtimeSubs(){
       const prevAllow=ZS.roomCtrl.allowMic;
       ZS.roomCtrl={allowMic:d.allowMic!==false?1:0};
       if(prevAllow!==ZS.roomCtrl.allowMic&&!canPresent()){
-        if(!ZS.roomCtrl.allowMic&&ZS.micStream){
+        if(!ZS.roomCtrl.allowMic){
           ZS.mic=0;
-          ZS.micStream.getAudioTracks().forEach(t=>{t.enabled=false});
+          ZS.micStream?.getAudioTracks().forEach(t=>{t.enabled=false});
           syncTracksToPeers();
           syncSfuPermissions();
-          toast("🔇");
+          toast("🔇 "+A("الإدارة أغلقت المايكات مؤقتاً","Host muted all microphones"));
+        }else{
+          toast("🎙 "+A("الإدارة سمحت بفتح المايكات — اضغط على زر المايك للتحدث","Host enabled microphones — tap Mic to speak"));
         }
+        if(route()==="zoom-alnoor")draw();
       }
     }
   },"zoom_ctrl"));
@@ -2903,6 +3179,14 @@ function attachMediaElements(){
   if(ZS.sharedType==="pdf"&&ZS.pdfDoc){
     renderPdfPageToCanvas(ZS.pdfPage,false);
   }
+  if(ZS.sharedType==="pptx"&&ZS.slides.length&&canPresent()){
+    const cur=ZS.slides[(ZS.slideIdx||1)-1];
+    const url=renderPptxSlideToCanvas(cur,ZS.slides.length);
+    if(url&&url!==ZS.pageDataUrl){
+      ZS.pageDataUrl=url;
+      syncStageToCloud({pageDataUrl:url,slideIdx:ZS.slideIdx});
+    }
+  }
   paintAnnOverlay();
   paintAnnBoard();
   updateAnnLaserDot();
@@ -3073,8 +3357,11 @@ function zroom(){
           <span class="z-pill">📊 ${ZS.slideIdx} / ${Math.max(1,ZS.slides.length)}</span>
           ${canPresent()?`<button type="button" class="z-btn" style="height:30px;padding:0 10px" data-a="zslidenext">▶</button>`:""}
         </div>
-        <div class="z-slide-card">
-          <div class="z-slide-lines">${esc(cur.text||"")}</div>
+        <div class="z-pdf-wrap">
+          ${canPresent()
+            ?`<canvas id="z-pptx-canvas" class="z-pptx-canvas"></canvas>`
+            :(ZS.pageDataUrl?`<img class="z-shared-page-img" src="${esc(ZS.pageDataUrl)}" alt="">`:`<div class="z-slide-card"><div class="z-slide-lines">${esc(cur.text||"")}</div></div>`)
+          }
         </div>
       </div></div>`;
     }else if(ZS.sharedType==="text"){
@@ -3124,6 +3411,7 @@ function zroom(){
         <span>ZOOM ALNOOR</span>
         <span class="z-pill" id="z-duration">00:00:00</span>
         <span class="z-pill">👥 ${totalCount}</span>
+        ${ZS.recording?`<span class="z-rec-pill"><i></i>REC <span id="z-rec-timer">${formatDuration(ZS.recSec*1000)}</span></span>`:""}
       </div>
       <div class="z-meter" title="${A("مؤشر المايك","Mic meter")}">
         <span>${ZS.mic?"🎙":"🔇"}</span>
@@ -3150,7 +3438,8 @@ function zroom(){
       <button type="button" id="zsp" class="z-btn${ZS.speaker?" on":" off"}" data-a="zspeaker">${ZS.speaker?"🔊":"🔈"}</button>
       <div class="z-divider"></div>
       <button type="button" class="z-btn${ZS.menu==="react"||ZS.hand?" on":""}" data-a="zmenu" data-p="react">${ZS.hand?"✋☺":"☺✋"}</button>
-      ${canPresent()?`<button type="button" id="zs" class="z-btn${ZS.menu==="share"||isSharingNow?" on":""}" data-a="zmenu" data-p="share">↑</button>`:""}
+      ${canPresent()?`<button type="button" id="zs" class="z-btn${ZS.menu==="share"||isSharingNow?" on":""}" data-a="zmenu" data-p="share" title="${A("مشاركة شاشة أو ملف","Share screen or file")}">↑</button>`:""}
+      ${canPresent()?`<button type="button" id="zrec" class="z-btn${ZS.recording?" rec-on":""}" data-a="zrecord" title="${ZS.recording?A("إيقاف وحفظ التسجيل","Stop & save recording"):A("تسجيل المحاضرة صوت وصورة مع صوت الطلاب","Record full lecture video & audio")}">${ZS.recording?"⏹ REC":"⏺ REC"}</button>`:""}
       <button type="button" class="z-btn${ZS.side==="chat"?" on":""}" data-a="zside" data-p="chat">💬</button>
       <button type="button" class="z-btn${ZS.side==="people"?" on":""}" data-a="zside" data-p="people">👥 ${totalCount}</button>
       <button type="button" class="z-btn${ZS.expanded?" on":""}" data-a="zexpand">${ZS.expanded?"🗗":"⛶"}</button>
@@ -3379,6 +3668,7 @@ async function zMic(on){
     ZS.micStream=s;
     ZS.mic=1;
     startAudioMeter(s);
+    syncAudioElements();
     await syncTracksToPeers();
   }else{
     ZS.mic=0;
@@ -3419,6 +3709,7 @@ async function zCam(on){
   }
 }
 function zStop(){
+  stopFullLectureRecording(true);
   stopDurationTicker();
   stopLiveFrameSync();
   releaseStageOverrideIfOwner();
@@ -3491,10 +3782,11 @@ async function handleSharedMediaFile(file){
 
   if(/\.pptx$/i.test(name)||mime==="application/vnd.openxmlformats-officedocument.presentationml.presentation"){
     try{
-      toast("⏳");
+      toast("⏳ "+A("جارٍ تجهيز عرض PowerPoint...","Preparing PowerPoint slides..."));
+      await new Promise(r=>setTimeout(r,20));
       const slides=await parsePptxSlides(file);
       if(!slides.length){
-        toast("⚠️");
+        toast("⚠️ "+A("لم يتم العثور على شرائح في الملف","No slides found in file"));
         return;
       }
       ZS.slides=slides;
@@ -3503,11 +3795,15 @@ async function handleSharedMediaFile(file){
       ZS.sharedUrl=name;
       ZS.audioOnly=0;
       ZS.menu=null;
-      syncStageToCloud();
       draw();
+      requestAnimationFrame(()=>{
+        const url=renderPptxSlideToCanvas(slides[0],slides.length);
+        ZS.pageDataUrl=url;
+        syncStageToCloud({pageDataUrl:url,slideIdx:1});
+      });
     }catch(err){
       console.error(err);
-      toast("⚠️");
+      toast("⚠️ "+A("تعذر فتح ملف PowerPoint","Cannot open PowerPoint file"));
     }
     return;
   }
@@ -3909,16 +4205,18 @@ const ACT={
     setDoc(doc(db,"zoom_hands",uid),{raised:false,ts:Date.now()},{merge:true}).catch(()=>{});
   },
 
+  zrecord:()=>startFullLectureRecording(),
+
   zmuteall:async()=>{
     if(!st.adm||!db)return;
     await setDoc(doc(db,"site","zoom_ctrl"),{allowMic:false,ts:Date.now()},{merge:true}).catch(()=>{});
-    toast("🔇");
+    toast("🔇 "+A("تم فصل المايكات عن جميع الطلاب","All student microphones muted"));
   },
 
   zunmuteall:async()=>{
     if(!st.adm||!db)return;
     await setDoc(doc(db,"site","zoom_ctrl"),{allowMic:true,ts:Date.now()},{merge:true}).catch(()=>{});
-    toast("🎙");
+    toast("🎙 "+A("تم تفعيل المايكات لجميع الطلاب — يمكنهم التحدث الآن","Student microphones enabled — they can speak now"));
   },
 
   zsendreact:async em=>{
@@ -3974,15 +4272,23 @@ const ACT={
   zslideprev:()=>{
     if(!canPresent()||ZS.slideIdx<=1)return;
     ZS.slideIdx--;
-    syncStageToCloud();
     draw();
+    requestAnimationFrame(()=>{
+      const url=renderPptxSlideToCanvas(ZS.slides[ZS.slideIdx-1],ZS.slides.length);
+      ZS.pageDataUrl=url;
+      syncStageToCloud({pageDataUrl:url,slideIdx:ZS.slideIdx});
+    });
   },
 
   zslidenext:()=>{
     if(!canPresent()||ZS.slideIdx>=ZS.slides.length)return;
     ZS.slideIdx++;
-    syncStageToCloud();
     draw();
+    requestAnimationFrame(()=>{
+      const url=renderPptxSlideToCanvas(ZS.slides[ZS.slideIdx-1],ZS.slides.length);
+      ZS.pageDataUrl=url;
+      syncStageToCloud({pageDataUrl:url,slideIdx:ZS.slideIdx});
+    });
   },
 
   zclearshare:()=>{
